@@ -2771,6 +2771,12 @@
   const nightLockNowEl = document.getElementById('night-lock-now');
   const nightLockOpensEl = document.getElementById('night-lock-opens');
   let nightLocked = false;
+  let lockSessionOk = false; // false when the Moonlit Lock failed to start; updateNightLock then tries again
+  function beginLockSession() {
+    if (!window.NovelMoonLock) return;
+    try { window.NovelMoonLock.startSession(); lockSessionOk = true; }
+    catch (error) { lockSessionOk = false; console.warn('Moonlit Lock could not start, will retry:', error); }
+  }
 
   function hhmmToMinutes(hhmm) {
     const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm);
@@ -2850,10 +2856,14 @@
       }
     }
 
+    // The lock is up but its session never started (an error while starting): try again instead of leaving a dead screen.
+    if (shouldLock && nightLocked && !lockSessionOk) beginLockSession();
     if (shouldLock === nightLocked) return;
     nightLocked = shouldLock;
     nightLockEl.classList.toggle('hidden', !shouldLock);
-    if (shouldLock && window.NovelMoonLock) window.NovelMoonLock.startSession();
+    if (shouldLock) beginLockSession(); else lockSessionOk = false;
+    // Lock lifted: put the glass and puzzle away so nothing from this session is left on the canvas.
+    if (!shouldLock && window.NovelMoonLock && window.NovelMoonLock.stopSession) window.NovelMoonLock.stopSession();
     if (shouldLock) {
       // A break reminder underneath the lock would be pointless.
       sessionLimitOverlay.classList.add('hidden');

@@ -363,6 +363,10 @@
       if (isUnlocked()) {
         unlockReady = true;
         if (window.NovelMoonLock && window.NovelMoonLock.onUnlocked) window.NovelMoonLock.onUnlocked();
+      } else {
+        // The unlock could not be saved (or has already run out): the glass is solid white by now and the moon is
+        // used up, so start the lock over instead of stranding the screen.
+        startSession();
       }
     }, 250);
   }
@@ -552,6 +556,9 @@
     lastDrawQ=-1;
     seed=(Math.random()*0x7fffffff)|0; system=null; shatterOn=false;
     try {
+      // A finished shatter leaves the glass canvas filled solid white. On a 30-minute (puzzle) day nothing
+      // starts the glass again, so without this reset that white sat over the lock the next time it came up.
+      if (sgInst) sgInst.reset();
       clearCanvases();
       if (active) { const sg=shatterReady(); if(sg){sg.begin(seed);shatterOn=true;} else {const size=prepareCanvases();system=generateGlass(size.w,size.h,seed);} }
     } catch (error) {
@@ -597,7 +604,8 @@
     shatterOn=false;
     state=null; tracker=null; system=null; shown=0; lastDrawQ=-1;
     hintOn=false; clearTimeout(hintTimer);
-    updateStarMark();
+    unlockReady=false; puzzleAvailable=false; puzzleDone=false; puzzleKind=null; puzzleState=null; secretStar=null;
+    closePuzzle();
   }
   window.NovelMoonLock = { moonPhaseInfo, moonPhasePath, isUnlocked, canDismiss:() => unlockReady, startSession, stopSession, resetStar, onUnlocked:null, onTestFinished:null, isCheatDay, _secretStar:() => secretStar };
 })();
