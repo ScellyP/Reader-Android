@@ -2,7 +2,9 @@
 
 A native Android app for reading novels stored as `.txt` chapter files, with a
 built-in music player, reading colours, bookmarks and a reading-session timer.
-Everything stays on your phone: no account, no internet needed.
+Your novels, bookmarks and settings stay on your phone, and reading needs no account and no
+internet. The internet is only used for app updates and song downloads (and by Termux for
+**Fetch new chapters**).
 
 **Contents**
 
@@ -21,41 +23,35 @@ Everything stays on your phone: no account, no internet needed.
 
 ## Quick start
 
-1. [Download the APK](#download-the-apk) from the repo's **Actions** tab.
+1. [Download the APK](#download-the-apk) from the repo's **Releases** page.
 2. Install it.
-3. Create `Novel/Chapters` on your phone's internal storage and put your
-   `.txt` chapters in it.
-4. Open the app, tap **Grant storage access**, and start reading.
+3. Make one folder per novel inside `Novel` on your phone's internal storage (for example
+   `Novel/My Novel`) and put that novel's `.txt` chapters in it.
+4. Open the app, tap **Allow access to your novels**, pick the novel, and start reading.
 
 ## Download the APK
 
-You don't need a computer, and you don't need to set anything up. The latest
-build is already waiting in the repo's Actions tab.
+The easy way is the **Releases** page. You get the APK directly: no zip to unpack, no
+computer, and no GitHub account needed.
 
-You need a free GitHub account, signed in on your phone's browser: GitHub only
-lets signed-in users download build files.
+1. On your phone, open
+   [github.com/Chirag-S-Reddy/Reader-Android/releases/latest](https://github.com/Chirag-S-Reddy/Reader-Android/releases/latest).
+2. Under **Assets**, tap the file you want. There are two versions of the app (see
+   [Two versions](#two-versions)):
+   **`novel-reader-vX.XX.XX.apk`** (with the audio player) or
+   **`novel-reader-noaudio-vX.XX.XX.apk`** (without it, the small one).
+3. When the download finishes, tap it to install. The first time, Android asks you to allow
+   **"install unknown apps"** for your browser or file manager. Allow it, then finish the install.
 
-1. Open the repository on [GitHub](https://github.com/ScellyP/Reader-Android).
-   Use **Desktop site** in your phone browser if the mobile view hides buttons.
-2. Tap the **Actions** tab.
-3. In the left sidebar, tap the workflow named **Build APK**. You will see a
-   list of runs, newest first.
-4. Pick the newest run with a **green checkmark** ✅. If the top one is still
-   yellow, it's building: wait a few minutes and refresh.
-5. Open that run and scroll to the **Artifacts** section at the bottom.
-6. Tap the artifact you want. Your browser saves a `.zip`. There are two
-   versions of the app (see [Two versions](#two-versions)):
-   **novel-reader-debug-apk** (with the audio player) or
-   **novel-reader-noaudio-debug-apk** (without it).
-7. Open your file manager, go to **Downloads**, and unzip it. Inside is
-   `app-full-debug.apk` or `app-noaudio-debug.apk`.
-8. Tap the APK to install. Android will ask you to allow
-   **"install unknown apps"** for your browser or file manager the first time.
-   Allow it, then finish the install.
+You only have to do this once: after that the app [updates itself](#updating-the-app).
 
-**Can't see an Artifacts section?** That run didn't produce an APK (it was a
-small change that skipped the build) or its files have expired. Go back and
-pick a different green run.
+**No Release, or not the build you wanted?** A Release is only published for builds signed with
+the real key (see *Signing and updates*), so a test build or a branch build has none. Those
+are on the repo's **Actions** tab instead: open the **Build APK** workflow, pick the newest run with a
+green check, and tap an artifact under **Artifacts** at the bottom (`novel-reader-debug-apk`
+or `novel-reader-noaudio-debug-apk`). That downloads a `.zip`, so unzip it in your file manager
+and install the `.apk` inside. GitHub only lets signed-in users download Actions artifacts.
+If there is no **Artifacts** section, that run skipped the build or its files have expired: pick another run.
 
 ## Two versions
 
@@ -92,7 +88,7 @@ Tap the **version number** at the very bottom of the side menu to check right no
 The first update this way only works from a build that already contains the updater, so install v1.15.00 by hand
 once (steps above). Updates only appear for builds that were signed with the real key (see *Signing and updates*).
 
-**By hand (always possible):** repeat the steps above with the newest green run and install the APK
+**By hand (always possible):** download the newest APK from the [Releases page](#download-the-apk) and install it
 over the old one. Your chapters, bookmarks and settings stay.
 
 If Android refuses to install it as an update, uninstall the app once and
@@ -100,30 +96,29 @@ install again. Your settings come back from `Novel/settings.txt`.
 
 ## Setting up your chapters folder
 
-1. On your phone, open any file manager app.
-2. Go to **Internal storage** (the root of your phone's storage, not
-   an SD card).
-3. Open the app once and allow storage access: it creates the `Novel`
-   folder (and `Novel/Audio` for music) for you on first launch, so you
-   don't have to. Then, inside `Novel`, make a folder named `Chapters`, so
-   the full path is: `/storage/emulated/0/Novel/Chapters`
-4. Put your `.txt` chapter files directly inside `Chapters`.
-5. Open the app and tap **"Grant storage access"**. Android will take
-   you to a permission screen; enable **"Allow access to manage all
-   files"** (or similarly worded) for Novel Reader, then go back.
-6. The app reads every `.txt` file in that folder each time you open it, so
-   there is nothing to pick again.
+1. On your phone, open any file manager app and go to **Internal storage** (the root of your
+   phone's storage, not an SD card).
+2. Open the app once and tap **Allow access to your novels**. Android takes you to a permission
+   screen; enable **"Allow access to manage all files"** (or similarly worded) for Novel Reader,
+   then go back. The app creates `/storage/emulated/0/Novel` (and `Novel/Audio` for music) for you.
+3. Inside `Novel`, make **one folder per novel**, named after the novel, for example
+   `/storage/emulated/0/Novel/Shadow Slave`. Every folder in `Novel` is a novel in the library,
+   except `Audio` (the music) and folders whose name starts with a dot.
+4. Put the novel's `.txt` chapter files directly inside its folder. A picture named `cover.jpg`
+   in the same folder becomes its cover (see [Library](#library-novel-selector)).
+5. Open the app: the library shows one card per novel. The app reads a novel's `.txt` files each
+   time you open it, so there is nothing to pick again.
 
 **Note:** the folder is hardcoded. To point the app somewhere else, change the
 path in `MainActivity.kt` (search for `novelRoot`) and rebuild.
 
 ## Using the app
 
-1. Put your `.txt` chapter files in `/storage/emulated/0/Novel/Chapters`
+1. Put each novel's `.txt` chapter files in its own folder inside `/storage/emulated/0/Novel`
    (see "Setting up your chapters folder" above).
-2. Open the app, tap **"Grant storage access"** the first time to
-   allow it to read that folder.
-3. Chapters load into the sidebar automatically, sorted naturally.
+2. Open the app, tap **"Allow access to your novels"** the first time to
+   allow it to read those folders.
+3. Pick a novel in the library. Its chapters load into the sidebar automatically, sorted naturally.
    Tap one to read. Whenever the menu opens, the list scrolls so the
    chapter you're on sits near the top (for the last chapters of a
    novel it sits wherever the end of the list allows, still in view).
@@ -146,8 +141,8 @@ file-name order.
 ### First launch
 
 The app asks for **notification access** on Android 13+ (so the music
-notification can show) and for **all-files access** via the *Grant storage
-access* button. A short splash plays, then a "Your library is loading" screen
+notification can show) and for **all-files access** via the *Allow access to
+your novels* button. A short splash plays, then a "Your library is loading" screen
 shows until your chapters are ready.
 
 ### Gestures
@@ -297,7 +292,37 @@ cover, today's real moon and its phase sit at the top of the music player's
 Home screen, playlists are "Constellations" and the rescan button is "Scan the
 sky". The
 current chapter is marked with a crescent, slider thumbs glow like a little
-moon, and the app icon and the music notification icon are a crescent moon.
+moon, and the music notification icon is a crescent moon. The app icon itself is an
+open book on a dark gradient (with a single-colour version for Android 13+ themed icons).
+
+### Moonlit Lock (night lock)
+
+Every night from **12:00 AM to 6:00 AM** (local time) a full-screen lock covers the
+app and pauses the music. If music is started another way during that time (headset
+button, notification), it is stopped again. The lock lifts by itself at 6:00 AM, or
+earlier if you earn an unlock:
+
+- **Holidays, Sundays and every odd Saturday (1st, 3rd and 5th of the month):** tap
+  the moon. A hidden number of taps between 50 and 100 changes its phase, shakes the
+  screen and cracks the glass more each time, until it shatters. The app then opens
+  for **1 hour**.
+- **Every other day:** find the one secret star in the sky and tap it. It is picked at
+  random each time the lock appears, and a logic puzzle opens. Solving it shatters
+  the glass and opens the app for **30 minutes**. The tap area around the star is
+  generous, and if you are still on the lock after 20 seconds the secret star starts
+  to breathe, very faintly.
+
+When an unlock runs out during the night the lock comes back, with a new secret star
+or a new tap count. The unlock is kept inside the app (signed with a key in the
+Android Keystore and timed on the phone's own running clock), so changing the date
+or time does not stretch it, and a reboot ends it. If the unlock cannot be saved the
+lock simply starts over. The lock screen keeps still, twinkling stars (the secret
+star sits on one of them); the rest of the app has the drifting parallax stars.
+
+The holiday list lives in `moon-lock.js` and currently ends on 2027-01-26; after that
+only the Sunday and Saturday rules apply until more dates are added. There is also a
+hidden test run (the faint dot at the bottom of the Reading panel): it shows the lock
+on any day, needs only 20 taps, and never saves an unlock.
 
 ## Audio player
 
@@ -402,14 +427,14 @@ capitals) naming which playlist it came from.
 
 | Feature | Status | What's missing |
 | --- | --- | --- |
-| Audio delay/sync adjustment | 🟡 Currently Testing | It only stores an offset and nothing uses it. |
 | Search box for the music library | ⚪ Not added | Only the chapter list has a search box today. |
 
-### Planned (not started)
+### Planned
 
-Requested, nothing built yet (details and open questions in `Agent.md`, "To be done"):
+Requested (details and open questions in `Agent.md`, "To be done"). Only the first one has been started:
 
-1. The Spotify-style music part as a separate app
+1. The Spotify-style music part as a separate app. **Started** as *Moonlight*, carved out of this
+   app, in its own repo ([ScellyP/Moon-light](https://github.com/ScellyP/Moon-light))
 2. Markdown file reading
 3. A plain text file reader
 4. A PDF launcher with a dark-mode converter
@@ -549,9 +574,14 @@ How the app limits what the page, other apps and files on the phone can do:
   content, and the page carries a strict Content-Security-Policy (no network
   access at all). Links the user taps open in the external browser; any other
   navigation is dropped.
+- **The page has no network access; the app does the networking.** The only internet use is native
+  code: the update check and download (`AppUpdater.kt`, which checks the APK's size and SHA-256
+  against GitHub's, and Android shows its own install confirmation) and the song downloads
+  (`SongDownloader.kt`, full version only). That is why the app has the `INTERNET` and
+  `REQUEST_INSTALL_PACKAGES` permissions.
 - **The JavaScript bridge only touches the music folder for audio.** A path
   from the page is accepted only if it resolves to a real audio file inside
-  `Novel/Audio` (`resolveAudioFile()` in `MainActivity.kt`).
+  `Novel/Audio` (`resolveAudioFile()` in `AudioBackend.kt`).
 - **The playback service checks who connects.** `PlaybackService.onGetSession`
   only hands the media session to this app, the system, and known notification,
   car and Wear OS controllers.
@@ -605,7 +635,8 @@ Notes:
 ### Releases (for the in-app updater)
 
 Every build that was signed with the real key also publishes a **GitHub Release** named after `APP_VERSION`
-(e.g. `v1.15.00`) with the APK attached (`novel-reader-v1.15.00.apk`). That is what the app looks at. If you redo a
+(e.g. `v1.15.00`) with both APKs attached (`novel-reader-v1.15.00.apk` with the audio player and
+`novel-reader-noaudio-v1.15.00.apk` without it). That is what the app looks at. If you redo a
 build with the same version number, its Release gets the new APK; the app only offers an update when the number
 is higher than the installed one, so bump the minor number if you want phones to pick up a redo. Builds without the
 signing secrets publish no Release (the APK could not update anything anyway).
