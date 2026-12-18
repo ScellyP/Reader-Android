@@ -101,15 +101,17 @@
   function syncScrim() {
     const open = isMobileViewport() && !sidebar.classList.contains('collapsed');
     sidebarScrim.classList.toggle('visible', open);
-    // Tells MainActivity.kt to fully hide the system nav bar while the
-    // drawer covers the screen, and restore the normal
-    // hidden-status-bar/transparent-nav-bar reading look once it closes.
-    // syncScrim() is called from every place the sidebar's collapsed
-    // state changes, so this one call site covers all of them.
+    // Tells MainActivity.kt the drawer is open/closed. Only sent when the
+    // state really changed: this also runs on every window 'resize', and
+    // the native side used to answer by re-applying the system bars, which
+    // resized the window again (a feedback loop that made the drawer stutter).
+    if (open === lastScrimOpen) return;
+    lastScrimOpen = open;
     if (window.AndroidBridge && window.AndroidBridge.setMenuOpen) {
       window.AndroidBridge.setMenuOpen(open);
     }
   }
+  var lastScrimOpen = null;
 
   // Start collapsed on phones (a drawer, opened via the ☰ button or
   // swipe) but expanded on tablets/desktop (a permanent side panel).
@@ -830,12 +832,14 @@
   }
 
   function renderChapterList(filter) {
-    chapterListEl.innerHTML = '';
     const f = (filter || '').toLowerCase();
+    const frag = document.createDocumentFragment();
+    activeChapterLi = null;
     chapters.forEach((ch, i) => {
       if (f && !ch.title.toLowerCase().includes(f)) return;
       const li = document.createElement('li');
       li.className = 'chapter-item';
+      li.dataset.index = i;
 
       const label = document.createElement('span');
       label.className = 'chapter-item-label';
@@ -843,32 +847,61 @@
       label.addEventListener('click', () => openChapter(i));
 
       li.appendChild(label);
-      if (i === currentIndex) li.classList.add('active');
-      chapterListEl.appendChild(li);
+      if (i === currentIndex) { li.classList.add('active'); activeChapterLi = li; }
+      frag.appendChild(li);
     });
+    chapterListEl.textContent = '';
+    chapterListEl.appendChild(frag);
+    listFilterShown = f;
     // "Fetch new chapters" comes after the last chapter (not while searching).
     if (!f) appendFetchItem(); else fetchItemEl = null;
     // Not while searching: a filtered list should start at its first match.
     if (!f) scrollActiveChapterIntoMenu();
   }
+  var activeChapterLi = null;
+  var listFilterShown = null;
+
+  /* Opening a chapter used to rebuild the whole list (thousands of rows on a
+     long novel) every time, which froze the page for a moment right while the
+     page-flip animation started. If the list on screen already matches, only the
+     highlighted row moves; otherwise it is rebuilt as before. */
+  function markActiveChapter() {
+    const f = (searchInput.value || '').toLowerCase();
+    if (listFilterShown !== f || !chapterListEl.firstChild) { renderChapterList(searchInput.value); return; }
+    if (activeChapterLi) activeChapterLi.classList.remove('active');
+    activeChapterLi = chapterListEl.querySelector('li.chapter-item[data-index="' + currentIndex + '"]');
+    if (activeChapterLi) activeChapterLi.classList.add('active');
+    else { renderChapterList(searchInput.value); return; }
+    if (!f) centreActiveSoon();
+  }
 
   /* Keep the chapter you're on visible in the menu: scrolled to just below
      the top (one chapter of context above it). Near the end of a long
      novel the list can't scroll that far, so the browser clamps it and the
-     last chapters simply sit at the bottom with the current one in view. */
+     last chapters simply sit at the bottom with the current one in view.
+     Uses offsetTop (no getBoundingClientRect) and is never run in the same
+     frame the drawer starts to slide, so it can't force a layout in the middle
+     of the animation. */
   function scrollActiveChapterIntoMenu() {
-    const li = chapterListEl.querySelector('li.active');
-    if (!li) return;
-    const lr = li.getBoundingClientRect();
-    if (!lr.height) return; // list not laid out right now; retried on open
-    const cr = chapterListEl.getBoundingClientRect();
-    chapterListEl.scrollTop += (lr.top - cr.top) - lr.height * 1.5;
+    const li = activeChapterLi && activeChapterLi.isConnected ? activeChapterLi : chapterListEl.querySelector('li.active');
+    if (!li || !li.offsetHeight) return; // list not laid out right now; retried on open
+    const target = Math.max(0, li.offsetTop - chapterListEl.offsetTop - li.offsetHeight * 1.5);
+    if (Math.abs(chapterListEl.scrollTop - target) > 1) chapterListEl.scrollTop = target;
+  }
+  var centreRaf = 0;
+  function centreActiveSoon() {
+    if (centreRaf) return;
+    centreRaf = requestAnimationFrame(() => { centreRaf = 0; scrollActiveChapterIntoMenu(); });
   }
 
-  // Re-centre on the current chapter every time the menu is opened, since
-  // you may have scrolled the list around last time.
+  // Re-centre on the current chapter when the menu is opened (you may have scrolled the list
+  // around last time) - but on the next frame, after the slide has started.
+  var sidebarWasCollapsed = sidebar.classList.contains('collapsed');
   new MutationObserver(() => {
-    if (!sidebar.classList.contains('collapsed')) scrollActiveChapterIntoMenu();
+    const collapsed = sidebar.classList.contains('collapsed');
+    if (collapsed === sidebarWasCollapsed) return;
+    sidebarWasCollapsed = collapsed;
+    if (!collapsed) requestAnimationFrame(() => requestAnimationFrame(scrollActiveChapterIntoMenu));
   }).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
 
   function openChapter(index) {
@@ -893,7 +926,7 @@
       clearTimeout(flipTimer);
       flipTimer = setTimeout(() => {
         readerEl.classList.remove('flip-next', 'flip-prev');
-      }, duration);
+      }, duration + 40);
     }
 
     welcomeEl.style.display = 'none';
@@ -921,7 +954,7 @@
 
     saveLastChapter(ch.filename);
 
-    renderChapterList(searchInput.value);
+    markActiveChapter();
     updateNavButtons();
     document.getElementById('topbar').classList.remove('hidden');
 
@@ -3186,7 +3219,7 @@
         } else if (sidebarIsOpen()) {
           sidebar.classList.add('collapsed');
           syncScrim();
-        } else {
+        } else if (currentIndex >= 0 && currentIndex < chapters.length - 1) {
           openChapter(currentIndex + 1);
         }
       }

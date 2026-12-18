@@ -443,6 +443,7 @@ class MainActivity : ComponentActivity() {
                 // and window.onStatusBarInset) is now fully loaded, so re-send
                 // the current status bar height in case it loaded before this
                 // fired, and auto-load novels if we already have permission.
+                lastInsetPx.clear() // a freshly loaded page has none of the inset values yet
                 setupImmersiveMode()
                 pageLoaded = true
                 if (hasStoragePermission()) {
@@ -587,7 +588,8 @@ class MainActivity : ComponentActivity() {
         applySystemBarsForMenuState(open = false)
 
         ViewCompat.setOnApplyWindowInsetsListener(webView) { view, insets ->
-            view.setPadding(0, 0, 0, insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom)
+            val bottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            if (view.paddingBottom != bottom) view.setPadding(0, 0, 0, bottom)
             reportInsets(insets)
             insets
         }
@@ -625,13 +627,22 @@ class MainActivity : ComponentActivity() {
      */
     private fun applySystemBarsForMenuState(open: Boolean) {
         val controller = insetsController ?: return
-        if (open) {
+        if (open && HIDE_NAV_BAR_WHILE_MENU_OPEN) {
             controller.hide(WindowInsetsCompat.Type.systemBars())
         } else {
             controller.hide(WindowInsetsCompat.Type.statusBars())
             controller.show(WindowInsetsCompat.Type.navigationBars())
         }
     }
+
+    // Whether the sidebar drawer is open (reported by the page).
+    private var menuDrawerOpen = false
+
+    // Hiding the navigation bar resizes the whole WebView (its bottom padding follows the bar), twice
+    // per open/close, in the middle of the slide animation. That relayout was the main cause of the
+    // menu stutter and of the system icons overlapping the Previous/Next bar for a moment. The bar now
+    // stays as it is; set this to true to get the old full-screen drawer back.
+    private val HIDE_NAV_BAR_WHILE_MENU_OPEN = false
 
     /**
      * Tells the page an inset height in CSS px (not raw device px) through
@@ -640,7 +651,11 @@ class MainActivity : ComponentActivity() {
      * reader.js uses the latter to keep fixed-position elements, like the
      * sidebar, from extending underneath the back/home/recents icons.
      */
+    private val lastInsetPx = HashMap<String, Int>()
+
     private fun reportInset(handler: String, px: Int) {
+        if (lastInsetPx[handler] == px) return // unchanged: do not make the page recalculate its styles
+        lastInsetPx[handler] = px
         val density = resources.displayMetrics.density
         callPage(handler, (if (density > 0f) px / density else px.toFloat()).toString())
     }
@@ -653,7 +668,11 @@ class MainActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && ::webView.isInitialized) {
-            setupImmersiveMode()
+            // Full set-up only once. Every later focus gain (notification shade, a dialog, coming back
+            // from another app) used to run it again: new insets listener, new padding, new inset
+            // reports to the page, and the bars reset to "reading" even with the menu open.
+            if (insetsController == null) setupImmersiveMode()
+            else applySystemBarsForMenuState(menuDrawerOpen)
         }
     }
 
@@ -996,7 +1015,11 @@ class MainActivity : ComponentActivity() {
         // what this actually changes.
         @JavascriptInterface
         fun setMenuOpen(open: Boolean) {
-            runOnUiThread { applySystemBarsForMenuState(open) }
+            runOnUiThread {
+                if (open == menuDrawerOpen) return@runOnUiThread
+                menuDrawerOpen = open
+                applySystemBarsForMenuState(open)
+            }
         }
 
         // Rescan button / explicit scan: always walk the folder again (see AudioBackend).

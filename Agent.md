@@ -51,6 +51,13 @@ feature framework, crossfade and ReplayGain (JS and the Kotlin tag reader); thos
 files are not present, so that code
 is currently unchecked by anything automated.
 
+## v1.16.07 - menu / chapter stutter and visual glitch fixes
+
+- Phone drawer: `#sidebar.collapsed { margin-left:-308px }` (desktop rule) also applied to the fixed phone drawer, so closing it snapped 308px left before the slide; now reset in the mobile block, and the closed drawer is `visibility:hidden` (its shadow used to bleed onto the left edge).
+- `MainActivity.kt`: the nav bar is no longer hidden while the drawer is open (`HIDE_NAV_BAR_WHILE_MENU_OPEN`), because that resized the WebView mid-animation; focus changes no longer re-run `setupImmersiveMode()`; insets are only reported when they change.
+- `reader.js`: `syncScrim()` only calls `setMenuOpen` on a real change (it ran on every `resize`); `openChapter()` no longer rebuilds the chapter list (`markActiveChapter()`); drawer centring uses `offsetTop` and runs after the slide starts; swiping to a next chapter that does not exist does nothing.
+- Page flip: no `preserve-3d`/`backface-visibility`, `animation-fill-mode: backwards`, ends at `transform: none` (no leftover giant 3D layer).
+
 ## Version number
 
 > **For any AI assistant / future chat working on this project:** bumping

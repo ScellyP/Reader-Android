@@ -1143,10 +1143,13 @@ input[type="range"]:disabled::-webkit-slider-thumb { background: var(--faint); }
 #reader { max-width: 720px; width: 100%; padding: 56px 28px calc(110px + var(--nav-bar-height, 0px)); color: var(--read-text, inherit); }
 
 #reader.flip-next, #reader.flip-prev {
-  transform-style: preserve-3d; backface-visibility: hidden;
+  /* No preserve-3d / backface-visibility: they turned the whole chapter into one huge 3D layer
+     whose tiles sometimes were not drawn (blank bands of text). The layer now exists only while
+     the flip runs, and 'backwards' means nothing is left behind when it ends. */
+  will-change: transform, opacity;
   animation-duration: var(--flip-duration, 2000ms);
   animation-timing-function: cubic-bezier(.4, 0, .2, 1);
-  animation-fill-mode: both;
+  animation-fill-mode: backwards;
 }
 #reader.flip-next { transform-origin: left center; animation-name: pageFlipNext; }
 #reader.flip-prev { transform-origin: right center; animation-name: pageFlipPrev; }
@@ -1154,13 +1157,13 @@ input[type="range"]:disabled::-webkit-slider-thumb { background: var(--faint); }
   0%   { transform: perspective(1400px) rotateY(-72deg) scale(0.95); opacity: 0.45; }
   55%  { transform: perspective(1400px) rotateY(12deg) scale(1); opacity: 1; }
   80%  { transform: perspective(1400px) rotateY(-3deg); }
-  100% { transform: perspective(1400px) rotateY(0deg) scale(1); opacity: 1; }
+  100% { transform: none; opacity: 1; }
 }
 @keyframes pageFlipPrev {
   0%   { transform: perspective(1400px) rotateY(72deg) scale(0.95); opacity: 0.45; }
   55%  { transform: perspective(1400px) rotateY(-12deg) scale(1); opacity: 1; }
   80%  { transform: perspective(1400px) rotateY(3deg); }
-  100% { transform: perspective(1400px) rotateY(0deg) scale(1); opacity: 1; }
+  100% { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   #reader.flip-next, #reader.flip-prev { animation: none; }
@@ -1631,7 +1634,13 @@ body.peek-active #panel-scrim { opacity: 0 !important; background: transparent !
 /* Drawers and scrim: a little slower so the motion reads as smooth. */
 #sidebar { transition: margin-left .32s var(--ease); }
 @media (max-width: 720px) {
-  #sidebar { transition: transform .34s var(--ease); }
+  /* The phone drawer slides with transform only. The desktop rule #sidebar.collapsed { margin-left: -308px }
+     used to apply here too, so on close the drawer jumped 308px left at once and then "slid" the rest.
+     While closed it is also hidden (after the slide), so its 40px shadow no longer bleeds onto the
+     screen edge and the off-screen drawer is not painted or focusable. */
+  #sidebar, #sidebar.collapsed { margin-left: 0; }
+  #sidebar { transition: transform .34s var(--ease), visibility 0s; visibility: visible; }
+  #sidebar.collapsed { visibility: hidden; transition: transform .34s var(--ease), visibility 0s linear .34s; }
   #sidebar-scrim { transition: opacity .34s ease; }
 }
 
