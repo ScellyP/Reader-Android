@@ -44,6 +44,16 @@
   const novelSelect = document.getElementById('novel-select');
   const readerScrollEl = document.getElementById('reader-scroll');
   const topbarEl = document.getElementById('topbar');
+  // The top bar overlays the reader (see index.html); the text starts below it by this height.
+  function syncTopbarHeight() {
+    if (topbarEl.classList.contains('hidden')) return; // a hidden bar is translated away, its height is unchanged
+    const h = topbarEl.offsetHeight;
+    if (h > 0) document.documentElement.style.setProperty('--topbar-h', h + 'px');
+  }
+  window.addEventListener('resize', syncTopbarHeight);
+  window.addEventListener('load', syncTopbarHeight);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncTopbarHeight);
+  requestAnimationFrame(syncTopbarHeight);
   const statusClockEl = document.getElementById('status-clock');
 
   /* ---------------------------------------------------------------------
@@ -901,7 +911,14 @@
     const collapsed = sidebar.classList.contains('collapsed');
     if (collapsed === sidebarWasCollapsed) return;
     sidebarWasCollapsed = collapsed;
-    if (!collapsed) requestAnimationFrame(() => requestAnimationFrame(scrollActiveChapterIntoMenu));
+    if (!collapsed) {
+      // Safety net: if the drawer is opened while its chapter list is empty (or out of step with the search box),
+      // rebuild it now instead of showing a blank menu.
+      if (chapters.length && (!chapterListEl.firstChild || listFilterShown !== (searchInput.value || '').toLowerCase())) {
+        renderChapterList(searchInput.value);
+      }
+      requestAnimationFrame(() => requestAnimationFrame(scrollActiveChapterIntoMenu));
+    }
   }).observe(sidebar, { attributes: true, attributeFilter: ['class'] });
 
   function openChapter(index) {

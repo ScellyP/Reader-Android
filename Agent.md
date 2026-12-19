@@ -51,6 +51,11 @@ feature framework, crossfade and ReplayGain (JS and the Kotlin tag reader); thos
 files are not present, so that code
 is currently unchecked by anything automated.
 
+## v1.16.08 - chapter text bouncing up and down on its own
+
+- `#topbar` now OVERLAYS the reader (`position:absolute`, hidden with a transform; `--topbar-h` is measured in JS by `syncTopbarHeight()` and added to `#reader`'s top padding). It used to collapse its `max-height` in the layout on scroll, which resized the scroll area; near the end of a chapter that clamped `scrollTop`, fired a scroll event and toggled the bar again, so the text bounced up and down.
+- Opening the drawer with an empty chapter list (or one out of step with the search box) rebuilds it.
+
 ## v1.16.07 - menu / chapter stutter and visual glitch fixes
 
 - Phone drawer: `#sidebar.collapsed { margin-left:-308px }` (desktop rule) also applied to the fixed phone drawer, so closing it snapped 308px left before the slide; now reset in the mobile block, and the closed drawer is `visibility:hidden` (its shadow used to bleed onto the left edge).

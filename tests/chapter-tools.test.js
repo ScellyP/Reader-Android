@@ -79,7 +79,7 @@ check('"Fetch new chapters" is the last row of the chapter list, not a button un
 
 check('the reader and the menu keep clear of the navigation bar', () => {
   assert.ok(/#reader \{[^}]*calc\(110px \+ var\(--nav-bar-height, 0px\)\)/.test(html));
-  assert.ok(/#reader \{ padding: 30px 20px calc\(120px \+ var\(--nav-bar-height, 0px\)\)/.test(html));
+  assert.ok(/#reader \{ padding: calc\(30px \+ var\(--topbar-h, 57px\)\) 20px calc\(120px \+ var\(--nav-bar-height, 0px\)\)/.test(html));
   assert.ok(/#chapter-list \{ padding-bottom: calc\(16px \+ var\(--nav-bar-height, 0px\)\)/.test(html));
 });
 

@@ -490,10 +490,14 @@ select option { background: var(--panel-2); color: var(--text); }
   background: var(--panel);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
-  position: relative;
-  max-height: 64px;
+  /* The bar OVERLAYS the reader instead of taking part in the layout. It used to collapse its
+     max-height when you scrolled down, which resized the scroll area on every hide/show; near the end
+     of a chapter that clamped the scroll position, which fired another scroll event, which toggled
+     the bar again - the text bounced up and down on its own. Now hiding it is a transform only. */
+  position: absolute; top: 0; left: 0; right: 0; width: auto;
+  z-index: 40;
 }
-#topbar.hidden { max-height: 0; padding-top: 0; padding-bottom: 0; border-bottom-color: transparent; overflow: hidden; }
+#topbar.hidden { transform: translateY(-101%); pointer-events: none; }
 
 /* Icon buttons in the top bar: square, quiet, one shape. */
 #topbar button {
@@ -1140,7 +1144,7 @@ input[type="range"]:disabled::-webkit-slider-thumb { background: var(--faint); }
   background: var(--read-bg, transparent);
 }
 
-#reader { max-width: 720px; width: 100%; padding: 56px 28px calc(110px + var(--nav-bar-height, 0px)); color: var(--read-text, inherit); }
+#reader { max-width: 720px; width: 100%; padding: calc(56px + var(--topbar-h, 57px)) 28px calc(110px + var(--nav-bar-height, 0px)); color: var(--read-text, inherit); }
 
 #reader.flip-next, #reader.flip-prev {
   /* No preserve-3d / backface-visibility: they turned the whole chapter into one huge 3D layer
@@ -1433,11 +1437,11 @@ input[type="range"]:disabled::-webkit-slider-thumb { background: var(--faint); }
 
   #main { width: 100%; }
 
-  #reader { padding: 30px 20px calc(120px + var(--nav-bar-height, 0px)); }
+  #reader { padding: calc(30px + var(--topbar-h, 57px)) 20px calc(120px + var(--nav-bar-height, 0px)); }
   #chapter-title { font-size: 27px; }
   #chapter-text { font-size: 18px; line-height: 1.6; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
-  #topbar { gap: 6px; padding: 8px 10px; position: sticky; top: 0; z-index: 40; }
+  #topbar { gap: 6px; padding: 8px 10px; }
   #topbar button { width: 40px; height: 40px; }
   #font-family-select { height: 40px; max-width: 118px; font-size: 12.5px; padding-left: 10px; }
   #status-clock { left: 14px; font-size: 11px; }
@@ -1590,7 +1594,7 @@ body.peek-active #session-settings-panel > .peek-keep {
   padding: 8px 12px;
 }
 /* The menu/top bar and everything else fades away too while dragging. */
-#topbar { transition: opacity .2s ease; }
+#topbar { transition: transform .22s cubic-bezier(.2,.7,.2,1), opacity .2s ease; will-change: transform; }
 body.peek-active #topbar,
 body.peek-active #sidebar,
 body.peek-active #sidebar-scrim,
