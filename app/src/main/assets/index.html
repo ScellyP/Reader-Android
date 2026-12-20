@@ -1403,7 +1403,10 @@ input[type="range"]:disabled::-webkit-slider-thumb { background: var(--faint); }
   #app { position: relative; }
 
   #sidebar {
-    position: fixed; inset: 0 auto var(--nav-bar-height) 0;
+    /* The drawer's own background runs down behind the (visible) navigation bar and its content is kept
+       clear of it with padding. It used to stop above the bar, so the reading text showed through in the
+       strip under the open menu. */
+    position: fixed; inset: 0 auto 0 0; box-sizing: border-box; padding-bottom: var(--nav-bar-height, 0px);
     width: 88vw; max-width: 350px; z-index: 70;
     transition: transform .26s var(--ease);
     transform: translateX(-100%);

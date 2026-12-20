@@ -1,0 +1,82 @@
+package com.scell.novelreader.redesign.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.scell.novelreader.redesign.ui.components.Ico
+import com.scell.novelreader.redesign.ui.components.Icon
+import com.scell.novelreader.redesign.ui.theme.LocalReaderColors
+import com.scell.novelreader.redesign.ui.theme.ReaderFonts
+import com.scell.novelreader.redesign.ui.theme.ReaderTheme
+
+/** The whole Compose UI: the reader, the library on top of it, or the storage-permission screen. */
+@Composable
+fun NovelReaderApp(
+    vm: ReaderViewModel,
+    appVersion: String,
+    onRequestPermission: () -> Unit,
+    onFetch: () -> Unit,
+    onDeleteChapters: (Int) -> Unit,
+) {
+    ReaderTheme(vm.appearance) {
+        val c = LocalReaderColors.current
+        Box(Modifier.fillMaxSize().background(c.bg)) {
+            if (!vm.hasPermission) {
+                PermissionScreen(onRequestPermission)
+            } else {
+                ReaderScreen(vm, appVersion, onFetch, onDeleteChapters)
+                AnimatedVisibility(vm.libraryOpen, enter = fadeIn(), exit = fadeOut()) {
+                    LibraryScreen(vm, onClose = { vm.libraryOpen = false })
+                }
+            }
+        }
+    }
+}
+
+/** First run: the app needs access to the Novel folder in shared storage. */
+@Composable
+private fun PermissionScreen(onAllow: () -> Unit) {
+    val c = LocalReaderColors.current
+    Column(
+        Modifier.fillMaxSize().padding(28.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Ico(Icon.Moon, c.muted, 44.dp)
+        Spacer(Modifier.height(18.dp))
+        Text("Allow access to your novels", color = c.text, fontFamily = ReaderFonts.newsreader, fontSize = 26.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Novel Reader reads the chapters you keep in the Novel folder of your phone's storage. It needs access to files to open them.",
+            color = c.muted, fontFamily = ReaderFonts.ui, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 21.sp,
+        )
+        Spacer(Modifier.height(24.dp))
+        val shape = RoundedCornerShape(14.dp)
+        Box(
+            Modifier.fillMaxWidth().height(52.dp).clip(shape).background(c.accentSoft)
+                .border(BorderStroke(1.dp, c.accentLine), shape).clickable(onClick = onAllow),
+            contentAlignment = Alignment.Center,
+        ) { Text("Allow access", color = c.accentStrong, fontFamily = ReaderFonts.ui, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+    }
+}
