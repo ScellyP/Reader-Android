@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,6 +86,7 @@ private val SCRIM = Color(0x9E040508)
  * closed by the X, a tap outside, or Back. While a slider in the Reading panel is being dragged everything except
  * that slider fades away, so the page shows through (peek mode, assets/peek-mode.js).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PanelLayer(vm: ReaderViewModel) {
     val panel = vm.panel

@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -108,7 +109,7 @@ private const val FLIP_SIGN = 1f
  * side menu, and the same gestures as the page (tap right half to page, swipe left for the next chapter, swipe
  * right from the left half for the menu).
  */
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, ExperimentalLayoutApi::class)
 @Composable
 fun ReaderScreen(
     vm: ReaderViewModel,
@@ -271,7 +272,7 @@ fun ReaderScreen(
                             scaleX = flipScale.value
                             scaleY = flipScale.value
                             alpha = flipAlpha.value
-                            cameraDistance = 12f * density // GraphicsLayerScope.density: the screen density as a Float
+                            cameraDistance = 12f * this.density // this.density: the layer's screen density (a Float), not the Density object declared above
                             transformOrigin = TransformOrigin(if (flipNext) 0f else 1f, 0.5f)
                         },
                 ) {
