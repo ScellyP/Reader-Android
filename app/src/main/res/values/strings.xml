@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Novel Reader (New)</string>
+    <!-- Name under the launcher icon of the Jetpack Compose version (ComposeActivity). -->
+    <string name="app_name_compose">Novel Reader (Compose)</string>
 </resources>

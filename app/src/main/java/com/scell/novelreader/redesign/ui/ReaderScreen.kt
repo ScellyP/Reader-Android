@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,6 +49,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -61,6 +69,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scell.novelreader.redesign.data.ChapterParsing
+import com.scell.novelreader.redesign.data.SmartScroll
+import com.scell.novelreader.redesign.data.Span
 import com.scell.novelreader.redesign.ui.components.Ico
 import com.scell.novelreader.redesign.ui.components.Icon
 import com.scell.novelreader.redesign.ui.components.Ornament
@@ -105,6 +115,9 @@ fun ReaderScreen(
     appVersion: String,
     onFetch: () -> Unit,
     onDeleteChapters: (Int) -> Unit,
+    onUpdateAction: (String) -> Unit,
+    onAutoUpdate: (Boolean) -> Unit,
+    onCheckUpdate: () -> Unit,
 ) {
     val c = LocalReaderColors.current
     val a = vm.appearance
@@ -120,6 +133,9 @@ fun ReaderScreen(
     var topbarHidden by remember { mutableStateOf(false) }
     val topbarShift by animateFloatAsState(if (topbarHidden) 1f else 0f, tween(220, easing = CubicBezierEasing(.2f, .7f, .2f, 1f)), label = "topbar")
 
+    // While a slider in the Reading panel is dragged, the bar and clock fade away too (peek mode).
+    val peekAlpha by animateFloatAsState(if (vm.peeking) 0f else 1f, tween(200), label = "peek")
+
     val paragraphs = remember(chapter) { chapter?.let { ChapterParsing.paragraphsOf(it) } ?: emptyList() }
 
     // ---- paging: the tap zones and the volume keys both scroll "tapScrollLines" lines ----
@@ -127,9 +143,30 @@ fun ReaderScreen(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // The gesture handler below is created once, so it reads the current settings through this.
     val pageDistance = rememberUpdatedState(a.tapScrollLines * lineHeightPx)
+    // Where the visible text pane and each paragraph are on screen: what smart scroll measures.
+    val viewport = remember { ViewportInfo() }
+    val paragraphCoords = remember { HashMap<Int, LayoutCoordinates>() }
+    val smartOn = rememberUpdatedState(a.smartScroll)
+    val topbarPx = rememberUpdatedState(topbarHeightPx)
+    val paragraphCount = rememberUpdatedState(paragraphs.size)
+
+    /** Smart scroll: how far to move so the paragraph cut off at the edge is whole. Null = nothing is cut off (use the fixed distance). */
+    fun smartDelta(down: Boolean): Float? {
+        val spans = (0 until paragraphCount.value).mapNotNull { i ->
+            val co = paragraphCoords[i] ?: return@mapNotNull null
+            if (!co.isAttached) return@mapNotNull null
+            val top = co.positionInRoot().y - viewport.top
+            Span(top, top + co.size.height)
+        }
+        // Scrolling down the top bar hides, scrolling up it comes back over the top of the text.
+        val paneTop = if (down) 0f else topbarPx.value.toFloat()
+        return SmartScroll.delta(spans, paneTop, viewport.height, down)
+    }
+
     fun pageScroll(down: Boolean) {
-        val delta = pageDistance.value
-        scope.launch { scroll.animateScrollBy(if (down) delta else -delta, tween(320, easing = FastOutSlowInEasing)) }
+        val fixed = pageDistance.value
+        val delta = (if (smartOn.value) smartDelta(down) else null) ?: (if (down) fixed else -fixed)
+        scope.launch { scroll.animateScrollBy(delta, tween(320, easing = FastOutSlowInEasing)) }
     }
 
     LaunchedEffect(Unit) { vm.scrollRequests.collect { down -> if (!vm.menuOpen && !vm.libraryOpen) pageScroll(down) } }
@@ -140,13 +177,33 @@ fun ReaderScreen(
         topbarHidden = false
         scroll.scrollTo(0)
         val fraction = vm.progressOf(ch)
-        if (fraction > 0f) {
+        // Opening a paragraph bookmark: the effect below scrolls there instead.
+        if (fraction > 0f && vm.scrollToParagraph == null) {
             // Let the new text be laid out before reading how far there is to scroll.
             androidx.compose.runtime.withFrameNanos { }
             androidx.compose.runtime.withFrameNanos { }
             val max = withTimeoutOrNull(1500) { snapshotFlow { scroll.maxValue }.first { it > 0 } }
             if (max != null) scroll.scrollTo((fraction * max).roundToInt())
         }
+    }
+
+    // Opening a bookmark on a paragraph: scroll it to the middle of the screen once its chapter is laid out.
+    LaunchedEffect(vm.scrollToParagraph, chapter?.filename) {
+        val target = vm.scrollToParagraph ?: return@LaunchedEffect
+        var tries = 0
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        while (tries < 30 && !(paragraphCoords[target]?.isAttached == true && scroll.maxValue > 0)) {
+            androidx.compose.runtime.withFrameNanos { }
+            tries++
+        }
+        val co = paragraphCoords[target]
+        if (co != null && co.isAttached) {
+            val top = co.positionInRoot().y - viewport.top
+            val centred = viewport.height / 2f - co.size.height / 2f
+            scroll.animateScrollTo((scroll.value + top - centred).roundToInt().coerceIn(0, scroll.maxValue))
+        }
+        vm.scrollToParagraph = null
     }
 
     // Remember how far you got, a moment after the scrolling stops.
@@ -194,7 +251,7 @@ fun ReaderScreen(
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Column(Modifier.fillMaxSize()) {
-            StatusClock(statusTopDp)
+            StatusClock(statusTopDp, Modifier.graphicsLayer { alpha = peekAlpha })
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val phone = maxWidth <= 720.dp
                 val sideDp = if (phone) 20.dp else 28.dp
@@ -218,12 +275,17 @@ fun ReaderScreen(
                             transformOrigin = TransformOrigin(if (flipNext) 0f else 1f, 0.5f)
                         },
                 ) {
-                    Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        Modifier.fillMaxSize()
+                            .onGloballyPositioned { viewport.top = it.positionInRoot().y; viewport.height = it.size.height.toFloat() }
+                            .verticalScroll(scroll),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         if (chapter == null) {
                             EmptyState(vm, Modifier.padding(top = topPadDp, start = sideDp, end = sideDp))
                         } else {
                             ChapterBody(
-                                vm = vm, title = chapter.title, paragraphs = paragraphs,
+                                vm = vm, title = chapter.title, paragraphs = paragraphs, coords = paragraphCoords,
                                 modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth()
                                     .padding(start = sideDp, end = sideDp, top = topPadDp, bottom = bottomPadDp),
                             )
@@ -236,7 +298,7 @@ fun ReaderScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .onSizeChanged { topbarHeightPx = it.height }
-                        .graphicsLayer { translationY = -(size.height + 1f) * topbarShift },
+                        .graphicsLayer { translationY = -(size.height + 1f) * topbarShift; alpha = peekAlpha },
                     onMenu = { vm.menuOpen = !vm.menuOpen },
                 )
             }
@@ -245,25 +307,30 @@ fun ReaderScreen(
         ChapterDrawer(
             open = vm.menuOpen, vm = vm, appVersion = appVersion,
             onClose = { vm.menuOpen = false }, onFetch = onFetch, onDeleteChapters = onDeleteChapters,
+            onUpdateAction = onUpdateAction, onAutoUpdate = onAutoUpdate, onCheckUpdate = onCheckUpdate,
         )
+        PanelLayer(vm)
     }
 }
 
+/** Where the text pane is on screen (set by onGloballyPositioned, read when a tap needs to measure). */
+private class ViewportInfo { var top = 0f; var height = 0f }
+
 /** The small clock in the status-bar row (the system bar itself is hidden), like #status-clock. */
 @Composable
-private fun StatusClock(height: androidx.compose.ui.unit.Dp) {
+private fun StatusClock(height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     val c = LocalReaderColors.current
     val context = LocalContext.current
     var now by remember { mutableStateOf(Date()) }
     LaunchedEffect(Unit) { while (isActive) { now = Date(); delay(15_000) } }
     val text = DateFormat.getTimeFormat(context).format(now)
-    Box(Modifier.fillMaxWidth().height(height).padding(start = 14.dp), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.fillMaxWidth().height(height).padding(start = 14.dp), contentAlignment = Alignment.CenterStart) {
         Text(text, color = c.muted, fontFamily = ReaderFonts.ui, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp)
     }
 }
 
 @Composable
-private fun ChapterBody(vm: ReaderViewModel, title: String, paragraphs: List<String>, modifier: Modifier) {
+private fun ChapterBody(vm: ReaderViewModel, title: String, paragraphs: List<String>, coords: HashMap<Int, LayoutCoordinates>, modifier: Modifier) {
     val c = LocalReaderColors.current
     val a = vm.appearance
     val density = LocalDensity.current
@@ -279,12 +346,34 @@ private fun ChapterBody(vm: ReaderViewModel, title: String, paragraphs: List<Str
         Ornament(c.muted)
         Spacer(Modifier.height(26.dp))
         val readText = androidx.compose.ui.graphics.Color(com.scell.novelreader.redesign.ui.theme.PaletteMath.parseHex(a.readText))
-        paragraphs.forEach { p ->
-            Text(
-                p, color = readText, fontFamily = font,
-                fontSize = px(a.fontSize.toFloat()), lineHeight = px((a.fontSize * a.lineHeight).toFloat()),
-                letterSpacing = px(a.letterSpacing.toFloat()),
-            )
+        val haptic = LocalHapticFeedback.current
+        paragraphs.forEachIndexed { i, p ->
+            val marked = vm.isParagraphBookmarked(i)
+            Box(
+                Modifier.fillMaxWidth()
+                    .onGloballyPositioned { coords[i] = it }
+                    // A bookmarked paragraph: a soft band and a 3dp bar reaching 13dp out to the left, the text itself stays put.
+                    .drawBehind {
+                        if (marked) {
+                            val out = 13.dp.toPx()
+                            drawRect(c.accentSoft, topLeft = Offset(-out, 0f), size = Size(size.width + out, size.height))
+                            drawRect(c.accent, topLeft = Offset(-out, 0f), size = Size(3.dp.toPx(), size.height))
+                        }
+                    }
+                    // Press and hold (about half a second) to bookmark this paragraph.
+                    .pointerInput(i, p) {
+                        detectTapGestures(onLongPress = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            vm.toggleParagraphBookmark(i, p)
+                        })
+                    },
+            ) {
+                Text(
+                    p, color = readText, fontFamily = font,
+                    fontSize = px(a.fontSize.toFloat()), lineHeight = px((a.fontSize * a.lineHeight).toFloat()),
+                    letterSpacing = px(a.letterSpacing.toFloat()),
+                )
+            }
             Spacer(Modifier.height(22.dp))
         }
         Spacer(Modifier.height(34.dp))
@@ -344,7 +433,7 @@ private fun TopBar(vm: ReaderViewModel, modifier: Modifier, onMenu: () -> Unit) 
     val a = vm.appearance
     Column(modifier.fillMaxWidth().background(c.panel)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            SquareButton(Icon.Menu, onClick = onMenu)
+            SquareButton(Icon.Menu, badge = vm.updateDot, onClick = onMenu)
             SquareButton(Icon.ChevronLeft, enabled = vm.hasPrevious) { vm.previousChapter() }
             SquareButton(Icon.ChevronRight, enabled = vm.hasNext) { vm.nextChapter() }
             Spacer(Modifier.weight(1f))

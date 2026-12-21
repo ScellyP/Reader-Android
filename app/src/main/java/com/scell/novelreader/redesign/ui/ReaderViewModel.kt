@@ -8,11 +8,19 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.scell.novelreader.redesign.data.Appearance
+import com.scell.novelreader.redesign.data.Bookmark
+import com.scell.novelreader.redesign.data.Bookmarks
 import com.scell.novelreader.redesign.data.Chapter
 import com.scell.novelreader.redesign.data.CoverLoader
+import com.scell.novelreader.redesign.data.JobInfo
+import com.scell.novelreader.redesign.data.LegacyExporter
+import com.scell.novelreader.redesign.data.LegacyImport
 import com.scell.novelreader.redesign.data.NovelRepository
 import com.scell.novelreader.redesign.data.ReadingStore
 import com.scell.novelreader.redesign.data.SettingsFile
+import com.scell.novelreader.redesign.data.UpdateBar
+import com.scell.novelreader.redesign.data.UpdatePlan
+import com.scell.novelreader.redesign.data.UpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -29,14 +37,25 @@ enum class FlipDirection { Next, Prev }
 /** A request to play the flip animation; [serial] makes two identical requests in a row different. */
 data class FlipRequest(val direction: FlipDirection, val serial: Int)
 
-/** The state of a "Fetch new chapters" / "Delete chapters" job (JSON from ChapterTools). */
-data class ChapterJob(val kind: String, val status: String, val novel: String, val count: Int, val message: String) {
-    val running: Boolean get() = status == "waiting" || status == "running" || status == "starting"
+/** The floating panels opened from the side menu. Only one at a time. */
+enum class Panel { None, Theme, Bookmarks }
+
+/** The reading colours the "Dark" and "Light" preset buttons set (THEME_PRESETS in reader.js). */
+object ThemePresets {
+    const val DARK_BG = "#0b0d12"
+    const val DARK_TEXT = "#cfc9bb"
+    const val LIGHT_BG = "#f6f1e7"
+    const val LIGHT_TEXT = "#2b2723"
+    fun matches(a: Appearance, preset: String): Boolean = when (preset) {
+        "dark" -> a.readBg.equals(DARK_BG, true) && a.readText.equals(DARK_TEXT, true)
+        "light" -> a.readBg.equals(LIGHT_BG, true) && a.readText.equals(LIGHT_TEXT, true)
+        else -> false
+    }
 }
 
 /**
  * Everything the reader screens show and change: the novel and its chapters, where you are, the look of the
- * page. It reads the same Novel folder and settings.txt as the WebView app (see data/).
+ * page, bookmarks, the chapter job. It reads the same Novel folder and settings.txt as the WebView app (see data/).
  */
 class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -55,9 +74,30 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     var libraryOpen by mutableStateOf(false)
     /** The side menu is open (the activity uses this to decide what the volume keys do). */
     var menuOpen by mutableStateOf(false)
+    var panel by mutableStateOf(Panel.None)
+    /** A slider in the Reading panel is being dragged: the rest of the screen fades away (peek mode). */
+    var peeking by mutableStateOf(false)
     var loading by mutableStateOf(false); private set
     var flip by mutableStateOf<FlipRequest?>(null); private set
-    var job by mutableStateOf<ChapterJob?>(null); private set
+
+    // bookmarks of the open novel, and a paragraph the reader should scroll to once its chapter is showing
+    var bookmarks by mutableStateOf<List<Bookmark>>(emptyList()); private set
+    var scrollToParagraph by mutableStateOf<Int?>(null)
+
+    // recently used colours for the theme panel
+    var recentBg by mutableStateOf<List<String>>(emptyList()); private set
+    var recentText by mutableStateOf<List<String>>(emptyList()); private set
+
+    // "Fetch new chapters" / "Delete chapters"
+    var job by mutableStateOf<JobInfo?>(null); private set
+    var jobWindowOpen by mutableStateOf(false)
+
+    // a short message in a dialog (the page's showMessage)
+    var notice by mutableStateOf<String?>(null)
+
+    // updates (AppUpdater)
+    var updateBar by mutableStateOf<UpdateBar?>(null); private set
+    var autoUpdate by mutableStateOf(true)
 
     /** Volume-key page scrolls from the activity: true = down, false = up. */
     private val _scrollRequests = MutableSharedFlow<Boolean>(extraBufferCapacity = 8)
@@ -68,6 +108,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     private var settingsLoaded = false
     private var saveJob: Job? = null
     private var flipSerial = 0
+    private var handledJobId = ""
 
     val chapter: Chapter? get() = chapters.getOrNull(index)
 
@@ -82,6 +123,8 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 val loaded = withContext(Dispatchers.IO) { novelRoot.mkdirs(); File(novelRoot, "Audio").mkdirs(); repo.readSettings() }
                 settings = loaded
                 appearance = loaded.appearance()
+                recentBg = store.recentColors("bg")
+                recentText = store.recentColors("text")
                 settingsLoaded = true
             }
             refreshNovels()
@@ -89,12 +132,43 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
                 val saved = settings.currentNovel()
                 if (saved != null && saved in novels) openNovel(saved) else libraryOpen = true
             }
+            importFromWebViewApp()
         }
     }
 
     suspend fun refreshNovels() {
         novels = withContext(Dispatchers.IO) { repo.listNovels() }
         novelsLoaded = true
+    }
+
+    // ---- one-time import of the WebView app's progress, bookmarks and colours ----
+
+    private var importing = false
+
+    private fun importFromWebViewApp() {
+        if (store.legacyImported || importing || novels.isEmpty()) return
+        importing = true
+        LegacyExporter(getApplication<Application>()).export { dump ->
+            viewModelScope.launch {
+                val result = withContext(Dispatchers.Default) { LegacyImport.parse(dump, novels) }
+                withContext(Dispatchers.IO) {
+                    result.progress.forEach { (n, f, v) -> store.saveProgress(n, f, v) }
+                    result.bookmarks.forEach { (n, l) -> if (store.bookmarks(n).isEmpty()) store.saveBookmarks(n, l) }
+                    result.deleted.forEach { (n, d) -> store.setDeleted(n, store.deleted(n) + d) }
+                    if (store.recentColors("bg").isEmpty() && result.recentBg.isNotEmpty()) store.setRecentColors("bg", result.recentBg)
+                    if (store.recentColors("text").isEmpty() && result.recentText.isNotEmpty()) store.setRecentColors("text", result.recentText)
+                }
+                store.legacyImported = true
+                importing = false
+                recentBg = store.recentColors("bg")
+                recentText = store.recentColors("text")
+                novel?.let { bookmarks = store.bookmarks(it) }
+                if (!result.isEmpty) {
+                    notice = "Your reading progress and bookmarks from the old app were copied over."
+                    novel?.let { reloadChapters() } // hidden chapters may have been brought across
+                }
+            }
+        }
     }
 
     // ---- novels and chapters ----
@@ -108,6 +182,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             novel = name
             chapters = loaded
             index = if (loaded.isEmpty()) -1 else (loaded.indexOfFirst { it.filename == last }.takeIf { it >= 0 } ?: 0)
+            bookmarks = store.bookmarks(name)
             loading = false
             libraryOpen = false
             settings.setCurrentNovel(name)
@@ -153,12 +228,72 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         store.saveProgress(n, chapter.filename, fraction)
     }
 
+    // ---- bookmarks ----
+
+    private fun setBookmarks(list: List<Bookmark>) {
+        val n = novel ?: return
+        bookmarks = list
+        store.saveBookmarks(n, list)
+    }
+
+    val chapterBookmarked: Boolean get() = chapter?.let { Bookmarks.isChapterBookmarked(bookmarks, it.filename) } ?: false
+
+    fun toggleChapterBookmark() {
+        val ch = chapter ?: return
+        setBookmarks(Bookmarks.toggleChapter(bookmarks, ch.filename, ch.title))
+    }
+
+    fun isParagraphBookmarked(index: Int): Boolean =
+        chapter?.let { Bookmarks.isParagraphBookmarked(bookmarks, it.filename, index) } ?: false
+
+    /** Press and hold on a paragraph: bookmark it, or take the bookmark off again. */
+    fun toggleParagraphBookmark(index: Int, paragraphText: String) {
+        val ch = chapter ?: return
+        setBookmarks(Bookmarks.toggleParagraph(bookmarks, ch.filename, ch.title, index, Bookmarks.snippetOf(paragraphText)))
+    }
+
+    fun removeBookmark(b: Bookmark) = setBookmarks(Bookmarks.remove(bookmarks, b))
+
+    /** Closing a panel outright also closes the side menu it was opened from, like closeAllPanels() on the page. */
+    fun closePanels() { panel = Panel.None; menuOpen = false }
+
+    fun jumpToBookmark(b: Bookmark) {
+        val target = chapters.indexOfFirst { it.filename == b.filename }
+        if (target == -1) { notice = "That chapter is no longer available in this novel."; return }
+        closePanels()
+        if (target != index) openChapter(target)
+        if (!b.isChapter && b.paragraphIndex != null) scrollToParagraph = b.paragraphIndex
+    }
+
     // ---- look of the page ----
 
     fun updateAppearance(change: (Appearance) -> Appearance) {
         appearance = change(appearance)
         settings.setAppearance(appearance)
         scheduleSave()
+    }
+
+    /** Page and text colour from a preset button, a recent swatch or the wheel. [preset] is "dark", "light" or "custom". */
+    fun setReadingColors(bg: String, text: String, preset: String) {
+        updateAppearance { it.copy(readBg = bg, readText = text, themePreset = preset) }
+    }
+
+    fun remember(kind: String, hex: String) {
+        val list = store.rememberColor(kind, hex)
+        if (kind == "bg") recentBg = list else recentText = list
+    }
+
+    /** "Reset to default" in the Reading panel: the same list of settings as the page resets (font and size stay). */
+    fun resetReadingSettings() {
+        val d = Appearance()
+        updateAppearance {
+            it.copy(
+                readBg = d.readBg, readText = d.readText, lineHeight = d.lineHeight, letterSpacing = d.letterSpacing,
+                flipDuration = d.flipDuration, tapScrollLines = d.tapScrollLines, smartScroll = d.smartScroll,
+                volumeScroll = d.volumeScroll, audioVolumeKeys = d.audioVolumeKeys, adaptiveBrightness = d.adaptiveBrightness,
+                themePreset = "dark",
+            )
+        }
     }
 
     private fun scheduleSave() {
@@ -172,14 +307,50 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- fetch / delete jobs (ChapterTools) ----
 
+    /** Shows the job as starting at once and opens its window; [previous] is what to go back to if the app says no. */
+    fun jobStarting(kind: String): JobInfo? {
+        val previous = job
+        job = JobInfo(id = "pending", kind = kind, status = "starting", novel = novel ?: "")
+        jobWindowOpen = true
+        return previous
+    }
+
+    fun jobCouldNotStart(previous: JobInfo?) {
+        job = previous
+        jobWindowOpen = false
+        notice = "Couldn't start. Another chapter job may still be running, or this novel's folder is gone."
+    }
+
     fun onJobState(json: String) {
         val j = try {
             val o = JSONObject(json)
-            ChapterJob(o.optString("kind"), o.optString("status"), o.optString("novel"), o.optInt("count"), o.optString("message"))
+            JobInfo(o.optString("id"), o.optString("kind"), o.optString("status"), o.optString("novel"), o.optInt("count"), o.optString("message"), o.optString("latest"))
         } catch (e: Exception) { return }
+        if (j.id.isEmpty()) return
         job = j
-        if (!j.running && j.novel == novel && j.count > 0) reloadChapters()
+        if (j.running) return
+        if (handledJobId == j.id) return
+        handledJobId = j.id
+        // Chapter files appeared or went away: read the novel again (the chapter being read stays open).
+        if (j.count > 0 && j.novel == novel) reloadChapters()
+        // The result shows in the progress window when it is open, otherwise in a dialog.
+        if (!jobWindowOpen && j.message.isNotEmpty()) notice = j.message
     }
 
-    fun dismissJob() { if (job?.running != true) job = null }
+    // ---- updates (AppUpdater) ----
+
+    fun onUpdateState(json: String) {
+        val s = try {
+            val o = JSONObject(json)
+            UpdateState(o.optString("status"), o.optString("step"), o.optString("current"), o.optString("version"), o.optDouble("percent", 0.0), o.optString("message"), o.optBoolean("manual"))
+        } catch (e: Exception) { return }
+        val bar = UpdatePlan.plan(s)
+        updateBar = if (bar.show) bar else null
+        updateDot = bar.dot
+    }
+
+    /** The small dot on the menu button while there is an update to act on. */
+    var updateDot by mutableStateOf(false); private set
+
+    fun hideUpdateBar() { updateBar = null }
 }

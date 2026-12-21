@@ -26,13 +26,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,11 +69,9 @@ import com.scell.novelreader.redesign.ui.theme.ReaderFonts
 private val DrawerEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
- * The side menu: novel name, search, the chapter list, "Fetch new chapters", the version. A phone-style drawer
- * (88% of the width, at most 350dp) that slides in over a dimmed page and closes on a swipe to the left.
- *
- * The theme, bookmarks and reading-session buttons belong to later stages; they are drawn (disabled) so the
- * header looks the same.
+ * The side menu: novel name, search, the chapter list, "Fetch new chapters", the update bar and the version.
+ * A phone-style drawer (88% of the width, at most 350dp) that slides in over a dimmed page and closes on a
+ * swipe to the left. The reading-timer button belongs to a later stage; it is drawn (disabled).
  */
 @Composable
 fun ChapterDrawer(
@@ -84,6 +81,9 @@ fun ChapterDrawer(
     onClose: () -> Unit,
     onFetch: () -> Unit,
     onDeleteChapters: (upTo: Int) -> Unit,
+    onUpdateAction: (String) -> Unit,
+    onAutoUpdate: (Boolean) -> Unit,
+    onCheckUpdate: () -> Unit,
 ) {
     val c = LocalReaderColors.current
     val progress by animateFloatAsState(if (open) 1f else 0f, tween(340, easing = DrawerEase), label = "drawer")
@@ -129,10 +129,23 @@ fun ChapterDrawer(
                 // The panel's own background runs under the navigation bar; its content stays above it.
                 .navigationBarsPadding(),
         ) {
-            DrawerHeader(vm, onClose = onClose, onDelete = { showDelete = true }, onSwitchNovel = { vm.libraryOpen = true; onClose() })
-            ChapterList(vm, open, onPick = { vm.openChapter(it); onClose() }, onFetch = onFetch, modifier = Modifier.weight(1f))
+            DrawerHeader(
+                vm, onClose = onClose,
+                onDelete = {
+                    if (vm.job?.running == true) vm.notice = "Another chapter job is still running. Try again when it has finished."
+                    else showDelete = true
+                },
+                onSwitchNovel = { vm.libraryOpen = true; onClose() },
+            )
+            ChapterList(
+                vm, open, onPick = { vm.openChapter(it); onClose() },
+                onFetch = { if (vm.job?.running == true) vm.jobWindowOpen = true else onFetch() },
+                modifier = Modifier.weight(1f),
+            )
+            vm.updateBar?.let { bar -> UpdateBarView(bar, vm.autoUpdate, onUpdateAction, onAutoUpdate, onHide = { vm.hideUpdateBar() }) }
             Row(
-                Modifier.fillMaxWidth().drawBehind { drawLine(c.border, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx()) }.padding(vertical = 12.dp),
+                Modifier.fillMaxWidth().drawBehind { drawLine(c.border, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx()) }
+                    .clickable(onClick = onCheckUpdate).padding(vertical = 12.dp), // tapping the version checks for an update
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
                 CrescentMark(c.faint)
@@ -143,7 +156,8 @@ fun ChapterDrawer(
     }
 
     if (showDelete) DeleteChaptersDialog(
-        chapters = vm.chapters.size,
+        novel = vm.novel ?: "",
+        chapterTitles = vm.chapters.map { it.title },
         onDismiss = { showDelete = false },
         onConfirm = { upTo -> showDelete = false; onDeleteChapters(upTo) },
     )
@@ -160,9 +174,12 @@ private fun DrawerHeader(vm: ReaderViewModel, onClose: () -> Unit, onDelete: () 
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SquareButton(Icon.Palette, enabled = false) {}   // theme panel: a later stage
-            SquareButton(Icon.Bookmark, enabled = false) {}  // bookmarks: a later stage
-            SquareButton(Icon.Hourglass, enabled = false) {} // reading session: a later stage
+            SquareButton(Icon.Palette, selected = vm.panel == Panel.Theme) { vm.panel = if (vm.panel == Panel.Theme) Panel.None else Panel.Theme }
+            // lit while this chapter or anything else in the novel is bookmarked, like the page
+            SquareButton(Icon.Bookmark, selected = vm.panel == Panel.Bookmarks || vm.chapterBookmarked || vm.bookmarks.isNotEmpty()) {
+                vm.panel = if (vm.panel == Panel.Bookmarks) Panel.None else Panel.Bookmarks
+            }
+            SquareButton(Icon.Hourglass, enabled = false) {} // reading timer: it ends in the Moonlit lock screen, so it comes with that
             SquareButton(Icon.Trash, enabled = vm.novel != null && vm.chapters.isNotEmpty(), onClick = onDelete)
             SquareButton(Icon.Close, onClick = onClose)
         }
@@ -189,7 +206,7 @@ private fun DrawerHeader(vm: ReaderViewModel, onClose: () -> Unit, onDelete: () 
 }
 
 @Composable
-fun SquareButton(icon: Icon, enabled: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
+fun SquareButton(icon: Icon, enabled: Boolean = true, selected: Boolean = false, badge: Boolean = false, onClick: () -> Unit) {
     val c = LocalReaderColors.current
     val shape = RoundedCornerShape(12.dp)
     Box(
@@ -201,7 +218,11 @@ fun SquareButton(icon: Icon, enabled: Boolean = true, selected: Boolean = false,
             .border(BorderStroke(1.dp, if (selected) c.accentLine else c.border), shape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Ico(icon, if (selected) c.accentStrong else c.muted, 20.dp) }
+    ) {
+        Ico(icon, if (selected) c.accentStrong else c.muted, 20.dp)
+        // the small dot on the menu button while there is an update to act on
+        if (badge) Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.accent))
+    }
 }
 
 @Composable
@@ -279,16 +300,16 @@ private fun ChapterRow(title: String, active: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** "Fetch new chapters" sits after the last chapter, like the last row of the list on the page. */
+/** "Fetch new chapters" sits after the last chapter. While it runs the row shows how far it is; tapping it brings the progress window back. */
 @Composable
 private fun FetchRow(vm: ReaderViewModel, onFetch: () -> Unit) {
     val c = LocalReaderColors.current
     val job = vm.job
-    val busy = job?.running == true
+    val fetching = job != null && job.running && job.kind == "fetch"
     val label = when {
-        busy && job?.status == "waiting" -> "Waiting for permission\u2026"
-        busy -> "Fetching\u2026"
-        job != null && job.kind == "fetch" && job.status == "failed" -> "Fetch failed: tap to retry"
+        fetching && job!!.status == "waiting" -> "Waiting for permission\u2026"
+        fetching && job!!.count > 0 -> "Fetching\u2026 " + com.scell.novelreader.redesign.data.JobTextBuilder.chaptersWord(job!!.count) + " so far"
+        fetching -> "Fetching new chapters\u2026"
         else -> "Fetch new chapters"
     }
     val dash = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
@@ -299,54 +320,47 @@ private fun FetchRow(vm: ReaderViewModel, onFetch: () -> Unit) {
             .height(52.dp)
             .clip(RoundedCornerShape(12.dp))
             .drawBehind {
-                drawRoundRect(c.borderStrong, cornerRadius = CornerRadius(12.dp.toPx()), style = Stroke(1.dp.toPx(), pathEffect = dash))
+                drawRoundRect(if (fetching) c.accentLine else c.borderStrong, cornerRadius = CornerRadius(12.dp.toPx()), style = Stroke(1.dp.toPx(), pathEffect = dash))
             }
-            .clickable(enabled = !busy && vm.novel != null, onClick = onFetch),
+            .clickable(enabled = vm.novel != null, onClick = onFetch),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        Ico(Icon.Download, c.muted, 18.dp)
+        Ico(if (fetching) Icon.Reset else Icon.Download, if (fetching) c.accent else c.muted, 18.dp)
         Spacer(Modifier.width(10.dp))
-        Text(label, color = c.muted, fontFamily = ReaderFonts.ui, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-    }
-    if (job != null && job.message.isNotEmpty() && (busy || job.status == "failed")) {
-        Text(job.message, color = c.faint, fontFamily = ReaderFonts.ui, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp))
+        Text(label, color = if (fetching) c.accent else c.muted, fontFamily = ReaderFonts.ui, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     }
 }
 
-/** "Delete chapters": takes the number of the last chapter to remove (everything up to it goes). */
+/** The bar above the version number: what the updater is doing, one action button, and the "Update automatically" switch. */
 @Composable
-private fun DeleteChaptersDialog(chapters: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+private fun UpdateBarView(
+    bar: com.scell.novelreader.redesign.data.UpdateBar, auto: Boolean,
+    onAction: (String) -> Unit, onAuto: (Boolean) -> Unit, onHide: () -> Unit,
+) {
     val c = LocalReaderColors.current
-    var text by remember { mutableStateOf("") }
-    val upTo = text.trim().toIntOrNull()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = c.panel2,
-        titleContentColor = c.text,
-        textContentColor = c.muted,
-        title = { Text("Delete chapters", fontFamily = ReaderFonts.newsreader, fontSize = 22.sp) },
-        text = {
-            Column {
-                Text(
-                    "Deletes every chapter up to and including this number from the novel's folder ($chapters chapters now). This cannot be undone.",
-                    fontFamily = ReaderFonts.ui, fontSize = 14.sp,
-                )
-                Spacer(Modifier.height(12.dp))
-                BasicTextField(
-                    value = text, onValueChange = { text = it.filter(Char::isDigit).take(6) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    textStyle = TextStyle(color = c.text, fontFamily = ReaderFonts.ui, fontSize = 18.sp),
-                    cursorBrush = SolidColor(c.accent),
-                    decorationBox = { inner ->
-                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).border(BorderStroke(1.dp, c.border), RoundedCornerShape(10.dp)).padding(12.dp)) {
-                            if (text.isEmpty()) Text("Last chapter number", color = c.faint, fontFamily = ReaderFonts.ui, fontSize = 16.sp)
-                            inner()
-                        }
-                    },
-                )
+    LaunchedEffect(bar) { if (bar.autoHide) { delay(8000); onHide() } } // "You're up to date" goes away by itself
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).clip(shape).background(c.panel2)
+            .border(BorderStroke(1.dp, c.border), shape).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(bar.text, color = c.text, fontFamily = ReaderFonts.ui, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.weight(1f))
+            if (bar.actionLabel != null && bar.actionCall != null) DialogButton(bar.actionLabel, primary = true) { onAction(bar.actionCall) }
+        }
+        bar.progress?.let { pct ->
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(50)).background(c.border)) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(pct / 100f).background(c.accent))
             }
-        },
-        confirmButton = { TextButton(enabled = upTo != null && upTo > 0, onClick = { upTo?.let(onConfirm) }) { Text("Delete", color = if (upTo != null && upTo > 0) c.danger else c.faint) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = c.muted) } },
-    )
+        }
+        Row(Modifier.fillMaxWidth().clickable { onAuto(!auto) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Update automatically", color = c.muted, fontFamily = ReaderFonts.ui, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+            Box(
+                Modifier.size(36.dp, 20.dp).clip(RoundedCornerShape(50)).background(if (auto) c.accentSoft else c.panel2)
+                    .border(BorderStroke(1.dp, if (auto) c.accentLine else c.borderStrong), RoundedCornerShape(50)),
+                contentAlignment = if (auto) Alignment.CenterEnd else Alignment.CenterStart,
+            ) { Box(Modifier.padding(horizontal = 3.dp).size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (auto) c.accentStrong else c.muted)) }
+        }
+    }
 }

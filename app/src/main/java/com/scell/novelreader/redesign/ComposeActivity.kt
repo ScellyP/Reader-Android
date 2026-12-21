@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -15,6 +17,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -45,6 +50,14 @@ class ComposeActivity : ComponentActivity() {
         onState = { json -> vm.onJobState(json) },
     )
 
+    // Updates from the GitHub release: the same AppUpdater the WebView app uses.
+    private val appUpdater: AppUpdater = AppUpdater(activity = this, onState = { json -> vm.onUpdateState(json) })
+
+    // Dims / brightens the screen with the light sensor when "Adaptive brightness" is on.
+    private val adaptiveBrightness by lazy { AdaptiveBrightness(this) }
+
+    private val handler = Handler(Looper.getMainLooper())
+
     private val termuxPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         chapterTools.onPermissionResult(granted)
     }
@@ -73,6 +86,20 @@ class ComposeActivity : ComponentActivity() {
         }
 
         val version = readAppVersion()
+
+        appUpdater.start()
+        vm.autoUpdate = appUpdater.autoEnabled()
+        appUpdater.stateJson().takeIf { it.isNotEmpty() }?.let { vm.onUpdateState(it) }
+        handler.postDelayed({ appUpdater.checkOnStart() }, 6000L) // a little after start, not while the reader is opening
+
+        // Follow the "Adaptive brightness" switch (and turn it back off on a phone with no light sensor).
+        lifecycleScope.launch {
+            snapshotFlow { vm.appearance.adaptiveBrightness }.collect { on ->
+                if (on && !adaptiveBrightness.isSupported) vm.updateAppearance { it.copy(adaptiveBrightness = false) }
+                else adaptiveBrightness.setEnabled(on)
+            }
+        }
+
         setContent {
             // Window background and icon colours follow the reading colours (what MainActivity.setThemeColors does).
             val bg = vm.appearance.readBg
@@ -85,8 +112,29 @@ class ComposeActivity : ComponentActivity() {
                 vm = vm,
                 appVersion = version,
                 onRequestPermission = ::requestStorageAccess,
-                onFetch = { chapterTools.fetchNewChapters(vm.novel) },
-                onDeleteChapters = { upTo -> chapterTools.deleteChapters(vm.novel, upTo) },
+                onFetch = {
+                    val novel = vm.novel
+                    if (novel != null) {
+                        val previous = vm.jobStarting("fetch")
+                        if (!chapterTools.fetchNewChapters(novel)) vm.jobCouldNotStart(previous)
+                    }
+                },
+                onDeleteChapters = { upTo ->
+                    val novel = vm.novel
+                    if (novel != null) {
+                        val previous = vm.jobStarting("delete")
+                        if (!chapterTools.deleteChapters(novel, upTo)) vm.jobCouldNotStart(previous)
+                    }
+                },
+                onUpdateAction = { call ->
+                    when (call) {
+                        "downloadUpdate" -> appUpdater.download()
+                        "installUpdate" -> appUpdater.install()
+                        else -> appUpdater.check(manual = true)
+                    }
+                },
+                onAutoUpdate = { on -> appUpdater.setAutoEnabled(on); vm.autoUpdate = on },
+                onCheckUpdate = { appUpdater.check(manual = true) },
             )
         }
     }
@@ -94,10 +142,17 @@ class ComposeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Also covers coming back from the "All files access" settings screen.
+        appUpdater.onResume()
+        adaptiveBrightness.onResume()
         val granted = hasStoragePermission()
         vm.onPermission(granted)
         // Copies the fetch / delete scripts for Termux into the Novel folder (a no-op when they are up to date).
         if (granted) Thread { try { chapterTools.deployScripts() } catch (e: Exception) { /* tried again next time */ } }.start()
+    }
+
+    override fun onPause() {
+        adaptiveBrightness.onPause()
+        super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -106,6 +161,8 @@ class ComposeActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        appUpdater.release()
         chapterTools.release()
         super.onDestroy()
     }

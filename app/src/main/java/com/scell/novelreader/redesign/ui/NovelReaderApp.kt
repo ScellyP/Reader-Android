@@ -39,6 +39,9 @@ fun NovelReaderApp(
     onRequestPermission: () -> Unit,
     onFetch: () -> Unit,
     onDeleteChapters: (Int) -> Unit,
+    onUpdateAction: (String) -> Unit,
+    onAutoUpdate: (Boolean) -> Unit,
+    onCheckUpdate: () -> Unit,
 ) {
     ReaderTheme(vm.appearance) {
         val c = LocalReaderColors.current
@@ -46,10 +49,14 @@ fun NovelReaderApp(
             if (!vm.hasPermission) {
                 PermissionScreen(onRequestPermission)
             } else {
-                ReaderScreen(vm, appVersion, onFetch, onDeleteChapters)
+                ReaderScreen(vm, appVersion, onFetch, onDeleteChapters, onUpdateAction, onAutoUpdate, onCheckUpdate)
                 AnimatedVisibility(vm.libraryOpen, enter = fadeIn(), exit = fadeOut()) {
                     LibraryScreen(vm, onClose = { vm.libraryOpen = false })
                 }
+                // The fetch / delete progress window, and short messages, sit above everything.
+                val job = vm.job
+                if (vm.jobWindowOpen && job != null) JobWindow(job, onHide = { vm.jobWindowOpen = false })
+                vm.notice?.let { NoticeDialog(it, onDismiss = { vm.notice = null }) }
             }
         }
     }

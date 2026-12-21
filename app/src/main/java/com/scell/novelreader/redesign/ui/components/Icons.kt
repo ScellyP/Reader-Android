@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class Icon { Menu, ChevronLeft, ChevronRight, ChevronDown, Plus, Minus, Search, Download, Close, Trash, Moon, Planet, Switch, Palette, Bookmark, Hourglass }
+enum class Icon { Menu, ChevronLeft, ChevronRight, ChevronDown, Plus, Minus, Search, Download, Close, Trash, Moon, Planet, Switch, Palette, Bookmark, Hourglass, Reset, Book, Paragraph }
 
 /**
  * The page's line icons, drawn on a 24x24 grid with a round 1.8 stroke (the .ico style in index.html).
@@ -64,6 +64,15 @@ fun Ico(icon: Icon, color: Color, size: Dp = 20.dp, modifier: Modifier = Modifie
                 for ((x, y) in listOf(8f to 10f, 12f to 7.5f, 16f to 10f)) drawCircle(color, 1.1f * k, p(x, y))
             }
             Icon.Bookmark -> poly(7f, 4f, 17f, 4f, 17f, 20f, 12f, 16f, 7f, 20f, close = true)
+            Icon.Reset -> {
+                drawArc(color, startAngle = -50f, sweepAngle = 290f, useCenter = false, topLeft = p(5f, 5f), size = Size(14f * k, 14f * k), style = stroke)
+                poly(15.5f, 2.5f, 19f, 5.5f, 15f, 8f)
+            }
+            Icon.Book -> { poly(6f, 4f, 18f, 4f, 18f, 20f, 6f, 20f, close = true); line(9.5f, 4f, 9.5f, 20f); line(12.5f, 9f, 15.5f, 9f) }
+            Icon.Paragraph -> {
+                drawArc(color, startAngle = 90f, sweepAngle = 180f, useCenter = false, topLeft = p(6f, 4f), size = Size(8f * k, 8f * k), style = stroke)
+                line(10f, 4f, 17f, 4f); line(10f, 12f, 12f, 12f); line(12f, 4f, 12f, 20f); line(16f, 4f, 16f, 20f)
+            }
             Icon.Hourglass -> {
                 line(7f, 4f, 17f, 4f); line(7f, 20f, 17f, 20f)
                 poly(7f, 4f, 7f, 7.5f, 12f, 12f, 7f, 16.5f, 7f, 20f); poly(17f, 4f, 17f, 7.5f, 12f, 12f, 17f, 16.5f, 17f, 20f)

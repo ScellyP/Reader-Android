@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>export</title></head>
+<body>
+<script>
+/* Used once by the Compose app (LegacyImport.kt): this page runs in the same WebView storage as the old
+   reader page, so it can hand the reader's saved progress, bookmarks and colours to the app. Nothing here is
+   shown or sent anywhere except to the app's own LegacyExport interface. */
+(function () {
+  var out = {};
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf('novelReader_') === 0) out[k] = localStorage.getItem(k);
+    }
+  } catch (e) { /* no storage: report nothing */ }
+  try { LegacyExport.onData(JSON.stringify(out)); } catch (e) { /* not inside the app */ }
+})();
+</script>
+</body></html>
