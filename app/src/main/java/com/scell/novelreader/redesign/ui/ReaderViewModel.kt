@@ -230,7 +230,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- bookmarks ----
 
-    private fun setBookmarks(list: List<Bookmark>) {
+    private fun storeBookmarks(list: List<Bookmark>) {
         val n = novel ?: return
         bookmarks = list
         store.saveBookmarks(n, list)
@@ -240,7 +240,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleChapterBookmark() {
         val ch = chapter ?: return
-        setBookmarks(Bookmarks.toggleChapter(bookmarks, ch.filename, ch.title))
+        storeBookmarks(Bookmarks.toggleChapter(bookmarks, ch.filename, ch.title))
     }
 
     fun isParagraphBookmarked(index: Int): Boolean =
@@ -249,10 +249,10 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     /** Press and hold on a paragraph: bookmark it, or take the bookmark off again. */
     fun toggleParagraphBookmark(index: Int, paragraphText: String) {
         val ch = chapter ?: return
-        setBookmarks(Bookmarks.toggleParagraph(bookmarks, ch.filename, ch.title, index, Bookmarks.snippetOf(paragraphText)))
+        storeBookmarks(Bookmarks.toggleParagraph(bookmarks, ch.filename, ch.title, index, Bookmarks.snippetOf(paragraphText)))
     }
 
-    fun removeBookmark(b: Bookmark) = setBookmarks(Bookmarks.remove(bookmarks, b))
+    fun removeBookmark(b: Bookmark) = storeBookmarks(Bookmarks.remove(bookmarks, b))
 
     /** Closing a panel outright also closes the side menu it was opened from, like closeAllPanels() on the page. */
     fun closePanels() { panel = Panel.None; menuOpen = false }
