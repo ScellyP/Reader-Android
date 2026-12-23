@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.scell.novelreader.redesign.ui.components.Ico
+import com.scell.novelreader.redesign.ui.lock.NightLockScreen
 import com.scell.novelreader.redesign.ui.components.Icon
 import com.scell.novelreader.redesign.ui.theme.LocalReaderColors
 import com.scell.novelreader.redesign.ui.theme.ReaderFonts
@@ -45,6 +47,8 @@ fun NovelReaderApp(
 ) {
     ReaderTheme(vm.appearance) {
         val c = LocalReaderColors.current
+        // The lock closes the menu and any panel underneath it.
+        LaunchedEffect(vm.lock.visible) { if (vm.lock.visible) vm.closePanels() }
         Box(Modifier.fillMaxSize().background(c.bg)) {
             if (!vm.hasPermission) {
                 PermissionScreen(onRequestPermission)
@@ -55,9 +59,14 @@ fun NovelReaderApp(
                 }
                 // The fetch / delete progress window, and short messages, sit above everything.
                 val job = vm.job
-                if (vm.jobWindowOpen && job != null) JobWindow(job, onHide = { vm.jobWindowOpen = false })
-                vm.notice?.let { NoticeDialog(it, onDismiss = { vm.notice = null }) }
+                // (dialogs are separate windows, so they are held back while the night lock is up)
+                if (!vm.lock.visible) {
+                    if (vm.jobWindowOpen && job != null) JobWindow(job, onHide = { vm.jobWindowOpen = false })
+                    vm.notice?.let { NoticeDialog(it, onDismiss = { vm.notice = null }) }
+                }
             }
+            // Over everything, permission screen included.
+            if (vm.lock.visible) NightLockScreen(vm.lock)
         }
     }
 }

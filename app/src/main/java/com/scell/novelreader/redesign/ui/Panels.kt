@@ -212,6 +212,15 @@ private fun ThemePanel(vm: ReaderViewModel) {
             }
         }
         Peekable("reset") { GhostButton("Reset to default", Icon.Reset) { vm.resetReadingSettings() } }
+        // The faint moon: a hidden test run of the night lock (nothing is saved).
+        Peekable("moonTest") {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(32.dp).clip(CircleShape).clickable { vm.closePanels(); vm.lock.startTest() },
+                    contentAlignment = Alignment.Center,
+                ) { Ico(Icon.Moon, c.faint.copy(alpha = 0.45f), 14.dp) }
+            }
+        }
     }
 
     wheelFor?.let { which ->

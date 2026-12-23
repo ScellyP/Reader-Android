@@ -43,8 +43,17 @@ and this test says the Kotlin copy needs the same change.
 |---|---|---|
 | 1 | Library, reader (tap zones, swipes, page flip, top bar that hides, clock, progress), side menu with search, fetch / delete chapters, font + text size, volume-key paging, settings.txt | done |
 | 2 | Reading panel (Dark / Light, page and text colour with the colour wheel and recent colours, line height, letter spacing, page-turn speed, smart scroll, volume keys, adaptive brightness, tap-scroll lines, reset) with peek mode; bookmarks (chapter + press-and-hold on a paragraph, list, jump); smart scroll; the fetch / delete progress window and the live delete preview; the in-app updater bar; one-time import of the WebView app's progress, bookmarks, hidden chapters and recent colours | **done** (needs a device test) |
-| 3 | Music (full flavor): player UI, playlists, queue, downloads, double-tap like, Media3 service stays as is | to do |
-| 4 | Reading timer (it ends in the Moonlit lock screen, so it moves here), moon lock and shatter glass, remaining effects, make `ComposeActivity` the launcher, remove the WebView | to do |
+| 3 | The Moonlit night lock (music is not being ported) | done (needs a device test) |
+| 4 | Reading timer, the faceted glass shading, make `ComposeActivity` the launcher, remove the WebView | to do |
+
+## Stage 3: the Moonlit (night) lock
+
+`ui/lock/` (controller, screen, glass) with its rules in `data/NightLock.kt`, `MoonPhase.kt`, `MoonPuzzles.kt` and
+`GlassGeometry.kt`, checked against the page by `tests/compose-lock.test.js`. It uses the same `MoonUnlockStore`, so an
+unlock counts in both versions. The hidden test run is the faint moon at the bottom of the Reading panel.
+The glass is drawn like the page's layered renderer; the page's newer faceted renderer (`shatter-glass.js`) is not
+ported yet, so the cracks match in shape but not in shading. Still to come: the reading timer, then making this the
+launcher and removing the WebView.
 
 ## Known differences
 

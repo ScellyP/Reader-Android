@@ -21,6 +21,8 @@ import com.scell.novelreader.redesign.data.SettingsFile
 import com.scell.novelreader.redesign.data.UpdateBar
 import com.scell.novelreader.redesign.data.UpdatePlan
 import com.scell.novelreader.redesign.data.UpdateState
+import com.scell.novelreader.redesign.ui.lock.LockController
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -353,4 +355,14 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     var updateDot by mutableStateOf(false); private set
 
     fun hideUpdateBar() { updateBar = null }
+
+    // ---- the Moonlit (night) lock ----
+
+    val lock = LockController(app)
+
+    init {
+        viewModelScope.launch {
+            while (isActive) { lock.tick(); delay(1000) }
+        }
+    }
 }

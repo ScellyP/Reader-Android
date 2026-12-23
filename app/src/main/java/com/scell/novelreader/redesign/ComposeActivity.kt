@@ -142,6 +142,8 @@ class ComposeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Also covers coming back from the "All files access" settings screen.
+        vm.lock.resetStar() // reopened while locked: a fresh secret star
+        vm.lock.tick()
         appUpdater.onResume()
         adaptiveBrightness.onResume()
         val granted = hasStoragePermission()
@@ -171,7 +173,7 @@ class ComposeActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val up = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
         val down = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
-        if ((up || down) && vm.hasPermission && vm.appearance.volumeScroll && !vm.menuOpen && !vm.libraryOpen) {
+        if ((up || down) && vm.hasPermission && vm.appearance.volumeScroll && !vm.menuOpen && !vm.libraryOpen && !vm.lock.visible) {
             if (event.action == KeyEvent.ACTION_DOWN) vm.requestScroll(down = down)
             return true
         }
