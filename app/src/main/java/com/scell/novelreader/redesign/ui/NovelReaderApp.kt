@@ -48,7 +48,7 @@ fun NovelReaderApp(
     ReaderTheme(vm.appearance) {
         val c = LocalReaderColors.current
         // The lock closes the menu and any panel underneath it.
-        LaunchedEffect(vm.lock.visible) { if (vm.lock.visible) vm.closePanels() }
+        LaunchedEffect(vm.lock.visible, vm.session.breakDue) { if (vm.lock.visible || vm.session.breakDue) vm.closePanels() }
         Box(Modifier.fillMaxSize().background(c.bg)) {
             if (!vm.hasPermission) {
                 PermissionScreen(onRequestPermission)
@@ -60,12 +60,13 @@ fun NovelReaderApp(
                 // The fetch / delete progress window, and short messages, sit above everything.
                 val job = vm.job
                 // (dialogs are separate windows, so they are held back while the night lock is up)
-                if (!vm.lock.visible) {
+                if (!vm.lock.visible && !vm.session.breakDue) {
                     if (vm.jobWindowOpen && job != null) JobWindow(job, onHide = { vm.jobWindowOpen = false })
                     vm.notice?.let { NoticeDialog(it, onDismiss = { vm.notice = null }) }
                 }
             }
-            // Over everything, permission screen included.
+            // The reading-limit screen, and over everything (permission screen included) the night lock.
+            if (vm.session.breakDue) BreakOverlay(onDismiss = { vm.session.dismissBreak() })
             if (vm.lock.visible) NightLockScreen(vm.lock)
         }
     }

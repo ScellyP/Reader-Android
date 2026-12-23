@@ -44,7 +44,8 @@ and this test says the Kotlin copy needs the same change.
 | 1 | Library, reader (tap zones, swipes, page flip, top bar that hides, clock, progress), side menu with search, fetch / delete chapters, font + text size, volume-key paging, settings.txt | done |
 | 2 | Reading panel (Dark / Light, page and text colour with the colour wheel and recent colours, line height, letter spacing, page-turn speed, smart scroll, volume keys, adaptive brightness, tap-scroll lines, reset) with peek mode; bookmarks (chapter + press-and-hold on a paragraph, list, jump); smart scroll; the fetch / delete progress window and the live delete preview; the in-app updater bar; one-time import of the WebView app's progress, bookmarks, hidden chapters and recent colours | **done** (needs a device test) |
 | 3 | The Moonlit night lock (music is not being ported) | done (needs a device test) |
-| 4 | Reading timer, the faceted glass shading, make `ComposeActivity` the launcher, remove the WebView | to do |
+| 4 | Reading timer (`data/SessionTimer.kt`, `ui/SessionController.kt`, `ui/SessionPanel.kt`) | done (needs a device test) |
+| 5 | The faceted glass shading, make `ComposeActivity` the launcher, remove the WebView | to do |
 
 ## Stage 3: the Moonlit (night) lock
 
@@ -52,12 +53,12 @@ and this test says the Kotlin copy needs the same change.
 `GlassGeometry.kt`, checked against the page by `tests/compose-lock.test.js`. It uses the same `MoonUnlockStore`, so an
 unlock counts in both versions. The hidden test run is the faint moon at the bottom of the Reading panel.
 The glass is drawn like the page's layered renderer; the page's newer faceted renderer (`shatter-glass.js`) is not
-ported yet, so the cracks match in shape but not in shading. Still to come: the reading timer, then making this the
-launcher and removing the WebView.
+ported yet, so the cracks match in shape but not in shading. Still to come: making this the launcher and removing
+the WebView.
 
 ## Known differences
 
-- The reading-timer (hourglass) button in the menu is drawn but disabled until stage 4.
+- A reading timer set in the WebView app is not copied across; set it again in this one.
 - Page flip: the turn direction and perspective (`FLIP_SIGN`, `cameraDistance` in `ReaderScreen.kt`) were set from the
   CSS numbers without a device; check them on a phone and tune if the page turns the wrong way.
 - "Volume keys in audio player" is stored and shown but only does something once the music player exists (stage 3).

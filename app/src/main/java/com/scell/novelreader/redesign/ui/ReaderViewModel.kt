@@ -40,7 +40,7 @@ enum class FlipDirection { Next, Prev }
 data class FlipRequest(val direction: FlipDirection, val serial: Int)
 
 /** The floating panels opened from the side menu. Only one at a time. */
-enum class Panel { None, Theme, Bookmarks }
+enum class Panel { None, Theme, Bookmarks, Session }
 
 /** The reading colours the "Dark" and "Light" preset buttons set (THEME_PRESETS in reader.js). */
 object ThemePresets {
@@ -359,10 +359,11 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     // ---- the Moonlit (night) lock ----
 
     val lock = LockController(app)
+    val session = SessionController(app)
 
     init {
         viewModelScope.launch {
-            while (isActive) { lock.tick(); delay(1000) }
+            while (isActive) { lock.tick(); session.tick(nightLocked = lock.visible); delay(1000) }
         }
     }
 }

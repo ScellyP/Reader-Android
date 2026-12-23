@@ -118,6 +118,7 @@ fun PanelLayer(vm: ReaderViewModel) {
             when (panel) {
                 Panel.Theme -> ThemePanel(vm)
                 Panel.Bookmarks -> BookmarksPanel(vm)
+                Panel.Session -> SessionPanel(vm)
                 Panel.None -> {}
             }
         }

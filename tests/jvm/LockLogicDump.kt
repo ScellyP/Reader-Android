@@ -11,6 +11,8 @@ import com.scell.novelreader.redesign.data.GlassRandom
 import com.scell.novelreader.redesign.data.MoonPhase
 import com.scell.novelreader.redesign.data.MoonPuzzles
 import com.scell.novelreader.redesign.data.NightLock
+import com.scell.novelreader.redesign.data.SessionState
+import com.scell.novelreader.redesign.data.SessionTimer
 import com.scell.novelreader.redesign.data.SlideState
 import java.io.File
 
@@ -21,6 +23,14 @@ fun main(args: Array<String>) {
     File(args[0]).readLines().filter { it.isNotBlank() }.forEach { line ->
         val p = line.split(" ")
         when (p[0]) {
+            "clock" -> out.append(SessionTimer.formatClock(p[1].toLong())).append('\n')
+            "hms" -> out.append(SessionTimer.hms(p[1].toInt()).let { "${it.first},${it.second},${it.third}" }).append('\n')
+            "pointer" -> out.append(SessionTimer.pointerToValue(p[1].toFloat(), p[2].toFloat(), p[3].toInt())).append('\n')
+            // session <mode> <HH:MM|-> <remainingMs> <running> <dialSeconds>
+            "session" -> {
+                val st = SessionState(p[1], p[2].takeIf { it != "-" } ?: "", 0, p[3].toLong(), p[4] == "1")
+                out.append("${SessionTimer.armed(st)}|${SessionTimer.startLabel(st)}|${SessionTimer.status(st, p[5].toInt())}").append('\n')
+            }
             "window" -> out.append(NightLock.minutesLeft(p[1].toInt(), p[2].toInt())).append('\n')
             "fmt" -> out.append(NightLock.formatClockTime12(p[1])).append('\n')
             "opens" -> out.append(NightLock.opensText(p[1].toInt())).append('\n')

@@ -123,14 +123,40 @@ const slideMoves = [[], [1, 3, 4, 5, 7, 8, 0, 2], [0, 1, 2, 3, 4, 5, 6, 7, 8, 0,
   add(['glass', w, h, seed].concat(ps).join(' '), sb);
 });
 
+
+// ---- the reading timer: the page's own functions with stand-in elements
+const clockJs = vm.runInNewContext(['pad2', 'formatClock', 'secondsToDialValues'].map((n) => extractFrom(readerJs, n)).join('\n') + '\n({ formatClock, secondsToDialValues })');
+[0, 1, 999, 1000, 59000, 61000, 3599001, 3600000, 3723000, 86399000, -5].forEach((ms) => add('clock ' + ms, clockJs.formatClock(ms)));
+[0, 59, 60, 3600, 3661, 90000, 5400].forEach((sec) => { const v = clockJs.secondsToDialValues(sec); add('hms ' + sec, [v.hours, v.minutes, v.seconds].join(',')); });
+[[0, -80], [80, 0], [0, 80], [-80, 0], [1, -80], [-1, -80], [50, 50], [-30, -70], [7, 33]].forEach(([dx, dy]) => {
+  [12, 24, 60].forEach((max) => {
+    const fn = vm.runInNewContext(extractFrom(readerJs, 'pointerToValue') + '\npointerToValue',
+      { DIAL_CX: 110, DIAL_CY: 110, dialMax: () => max, dialSvg: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 220, height: 220 }) }, Math });
+    add('pointer ' + dx + ' ' + dy + ' ' + max, String(fn(110 + dx, 110 + dy)));
+  });
+});
+[['off', '-', 0, false, 0], ['off', '-', 0, false, 900], ['duration', '-', 0, false, 0], ['duration', '-', 0, false, 1800], ['duration', '-', 125000, true, 1800],
+  ['duration', '-', 3725000, false, 5400], ['time', '22:30', 0, false, 0], ['time', '-', 0, false, 0], ['time', '00:05', 0, false, 60]].forEach(([mode, time, remaining, running, dial]) => {
+  const button = { textContent: '', title: '', classList: { toggle() {} } };
+  const status = { textContent: '', innerHTML: '', classList: { toggle: (n, on) => { status.armed = on; } } };
+  const start = { textContent: '', classList: { toggle() {} } };
+  const hhmm = time === '-' ? '' : time;
+  vm.runInNewContext(['pad2', 'formatClock', 'hhmmToMinutes', 'formatClockTime12', 'updateSessionTimerButton'].map((n) => extractFrom(readerJs, n)).join('\n') + '\nupdateSessionTimerButton();', {
+    getSessionMode: () => mode, getSessionTimeOfDay: () => hhmm, sessionRunning: running, sessionRemainingMs: remaining,
+    dialTotalSeconds: () => dial, sessionTimerBtn: button, sessionStartBtn: start, sessionStatusEl: status,
+  });
+  const text = (status.innerHTML || status.textContent).replace(/<\/?strong>/g, '');
+  add(['session', mode, time, remaining, running ? 1 : 0, dial].join(' '), [status.armed, start.textContent, text].join('|'));
+});
+
 // ---- run the Kotlin
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'compose-lock-'));
 const jar = path.join(tmp, 'lock.jar');
 const k = (f) => path.join(root, 'app/src/main/java/com/scell/novelreader/redesign/data', f);
-execFileSync(kotlinc, [k('NightLock.kt'), k('MoonPhase.kt'), k('MoonPuzzles.kt'), k('GlassGeometry.kt'), path.join(__dirname, 'jvm/LockLogicDump.kt'), '-include-runtime', '-d', jar], { stdio: ['ignore', 'ignore', 'ignore'] });
+execFileSync(kotlinc, [k('NightLock.kt'), k('MoonPhase.kt'), k('MoonPuzzles.kt'), k('GlassGeometry.kt'), k('SessionTimer.kt'), path.join(__dirname, 'jvm/LockLogicDump.kt'), '-include-runtime', '-d', jar], { stdio: ['ignore', 'ignore', 'ignore'] });
 const input = path.join(tmp, 'in.txt');
 fs.writeFileSync(input, lines.join('\n') + '\n');
-const got = execFileSync('java', ['-Dfile.encoding=UTF-8', '-cp', jar, 'com.scell.novelreader.redesign.LockLogicDumpKt', input], { encoding: 'utf8' }).split('\n').slice(0, lines.length);
+const got = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', jar, 'com.scell.novelreader.redesign.LockLogicDumpKt', input], { encoding: 'utf8' }).split('\n').slice(0, lines.length);
 assert.strictEqual(got.length, want.length);
 
 // SVG path text is compared by its numbers (JavaScript and Kotlin print the same value slightly differently, e.g. 50 and 50.0)
@@ -145,6 +171,6 @@ got.forEach((g, i) => {
   if (a !== b) assert.fail('input ' + i + ': ' + lines[i].slice(0, 90) + '\n  kotlin: ' + a.slice(0, 600) + '\n  js:     ' + b.slice(0, 600));
   checked++;
 });
-console.log('ok - night window, cheat days, taps, secret star, moon phase, puzzles and cracked glass match the page (' + checked + ' inputs)');
+console.log('ok - night window, cheat days, taps, secret star, moon phase, puzzles, cracked glass and the reading timer match the page (' + checked + ' inputs)');
 
 fs.rmSync(tmp, { recursive: true, force: true });

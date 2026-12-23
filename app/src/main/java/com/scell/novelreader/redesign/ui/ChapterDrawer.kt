@@ -71,7 +71,7 @@ private val DrawerEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 /**
  * The side menu: novel name, search, the chapter list, "Fetch new chapters", the update bar and the version.
  * A phone-style drawer (88% of the width, at most 350dp) that slides in over a dimmed page and closes on a
- * swipe to the left. The reading-timer button belongs to a later stage; it is drawn (disabled).
+ * swipe to the left.
  */
 @Composable
 fun ChapterDrawer(
@@ -179,7 +179,9 @@ private fun DrawerHeader(vm: ReaderViewModel, onClose: () -> Unit, onDelete: () 
             SquareButton(Icon.Bookmark, selected = vm.panel == Panel.Bookmarks || vm.chapterBookmarked || vm.bookmarks.isNotEmpty()) {
                 vm.panel = if (vm.panel == Panel.Bookmarks) Panel.None else Panel.Bookmarks
             }
-            SquareButton(Icon.Hourglass, enabled = false) {} // reading timer: it ends in the Moonlit lock screen, so it comes with that
+            SquareButton(Icon.Hourglass, selected = vm.panel == Panel.Session || com.scell.novelreader.redesign.data.SessionTimer.armed(vm.session.state)) {
+                vm.panel = if (vm.panel == Panel.Session) Panel.None else Panel.Session
+            }
             SquareButton(Icon.Trash, enabled = vm.novel != null && vm.chapters.isNotEmpty(), onClick = onDelete)
             SquareButton(Icon.Close, onClick = onClose)
         }
