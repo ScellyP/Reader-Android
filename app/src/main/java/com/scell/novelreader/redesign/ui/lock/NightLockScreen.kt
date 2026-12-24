@@ -67,6 +67,7 @@ import com.scell.novelreader.redesign.data.GlassGeometry
 import com.scell.novelreader.redesign.data.MoonPhase
 import com.scell.novelreader.redesign.data.MoonPuzzles
 import com.scell.novelreader.redesign.data.NightLock
+import com.scell.novelreader.redesign.data.ShatterGeometry
 import com.scell.novelreader.redesign.data.SlideState
 import com.scell.novelreader.redesign.ui.theme.ReaderFonts
 import kotlinx.coroutines.delay
@@ -161,9 +162,7 @@ fun NightLockScreen(lock: LockController) {
         }
 
         if (lock.glassActive) {
-            val wDp = with(density) { w.toDp().value.toDouble() }
-            val hDp = with(density) { h.toDp().value.toDouble() }
-            val glass = remember(lock.seed, wDp, hDp) { GlassGeometry.generate(wDp, hDp, lock.seed) }
+            val glass = remember(lock.seed) { ShatterGeometry.build(lock.seed) }
             GlassOverlay(glass, progress = { shown.value }, modifier = Modifier.fillMaxSize().graphicsLayer { translationX = shake.value * density.density })
         }
         if (flash.value > 0f) Box(Modifier.fillMaxSize().alpha(flash.value).background(Color.White))

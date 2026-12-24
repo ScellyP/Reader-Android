@@ -13,6 +13,7 @@ import com.scell.novelreader.redesign.data.MoonPuzzles
 import com.scell.novelreader.redesign.data.NightLock
 import com.scell.novelreader.redesign.data.SessionState
 import com.scell.novelreader.redesign.data.SessionTimer
+import com.scell.novelreader.redesign.data.ShatterGeometry
 import com.scell.novelreader.redesign.data.SlideState
 import java.io.File
 
@@ -30,6 +31,16 @@ fun main(args: Array<String>) {
             "session" -> {
                 val st = SessionState(p[1], p[2].takeIf { it != "-" } ?: "", 0, p[3].toLong(), p[4] == "1")
                 out.append("${SessionTimer.armed(st)}|${SessionTimer.startLabel(st)}|${SessionTimer.status(st, p[5].toInt())}").append('\n')
+            }
+            // shatter <seed>
+            "shatter" -> {
+                val g = ShatterGeometry.build(p[1].toInt())
+                out.append("points=${g.points}|shards=${g.shards.size}|cracks=${g.cracks.size}")
+                out.append("|imp=").append(g.impacts.joinToString(";") { "${f6(it.x)},${f6(it.y)},${f6(it.power)},${f6(it.delay)}" })
+                out.append("|shardsum=").append(f6(g.shards.sumOf { it.x0 + it.y0 + it.x1 + it.y1 + it.x2 + it.y2 + it.area + it.t0 + it.gx0 + it.gy1 + it.l0 + it.a0 + it.hl + it.ha }))
+                out.append("|cracksum=").append(f6(g.cracks.sumOf { it.x0 + it.y0 + it.x1 + it.y1 + it.t0 + it.a + it.w }))
+                val f = g.shards[g.shards.size / 2]
+                out.append("|mid=${f6(f.x0)},${f6(f.y0)},${f6(f.t0)},${f.hl}").append('\n')
             }
             "window" -> out.append(NightLock.minutesLeft(p[1].toInt(), p[2].toInt())).append('\n')
             "fmt" -> out.append(NightLock.formatClockTime12(p[1])).append('\n')

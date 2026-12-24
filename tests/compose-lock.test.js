@@ -149,11 +149,26 @@ const clockJs = vm.runInNewContext(['pad2', 'formatClock', 'secondsToDialValues'
   add(['session', mode, time, remaining, running ? 1 : 0, dial].join(' '), [status.armed, start.textContent, text].join('|'));
 });
 
+
+// ---- the faceted shattered glass: shatter-glass.js's own builder
+const shatterSrc = fs.readFileSync(path.join(assets, 'shatter-glass.js'), 'utf8');
+const build = vm.runInNewContext('const VW = 360, VH = 800, REACH = 400, REACH_CRACK = 640, FADE = 0.14;\n' +
+  ['mulberry32', 'clamp', 'triangulate', 'buildGeometry'].map((n) => extractFrom(shatterSrc, n)).join('\n') + '\nbuildGeometry');
+[1, 7, 12345, 987654321, 2147483646, 555].forEach((seed) => {
+  const g = build(seed, { density: 1, impacts: 4, maxFacets: 650, stagger: true });
+  const mid = g.facets[Math.floor(g.facets.length / 2)];
+  add('shatter ' + seed, 'points=' + g.points + '|shards=' + g.facets.length + '|cracks=' + g.cracks.length +
+    '|imp=' + g.impacts.map((i) => [f6(i.x), f6(i.y), f6(i.power), f6(i.delay)].join(',')).join(';') +
+    '|shardsum=' + f6(g.facets.reduce((a, f) => a + (f.x0 + f.y0 + f.x1 + f.y1 + f.x2 + f.y2 + f.area + f.t0 + f.gx0 + f.gy1 + f.L0 + f.a0 + f.hl + f.ha), 0)) +
+    '|cracksum=' + f6(g.cracks.reduce((a, c) => a + (c.x0 + c.y0 + c.x1 + c.y1 + c.t0 + c.a + c.w), 0)) +
+    '|mid=' + [f6(mid.x0), f6(mid.y0), f6(mid.t0), mid.hl].join(','));
+});
+
 // ---- run the Kotlin
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'compose-lock-'));
 const jar = path.join(tmp, 'lock.jar');
 const k = (f) => path.join(root, 'app/src/main/java/com/scell/novelreader/redesign/data', f);
-execFileSync(kotlinc, [k('NightLock.kt'), k('MoonPhase.kt'), k('MoonPuzzles.kt'), k('GlassGeometry.kt'), k('SessionTimer.kt'), path.join(__dirname, 'jvm/LockLogicDump.kt'), '-include-runtime', '-d', jar], { stdio: ['ignore', 'ignore', 'ignore'] });
+execFileSync(kotlinc, [k('NightLock.kt'), k('MoonPhase.kt'), k('MoonPuzzles.kt'), k('GlassGeometry.kt'), k('SessionTimer.kt'), k('ShatterGeometry.kt'), path.join(__dirname, 'jvm/LockLogicDump.kt'), '-include-runtime', '-d', jar], { stdio: ['ignore', 'ignore', 'ignore'] });
 const input = path.join(tmp, 'in.txt');
 fs.writeFileSync(input, lines.join('\n') + '\n');
 const got = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', jar, 'com.scell.novelreader.redesign.LockLogicDumpKt', input], { encoding: 'utf8' }).split('\n').slice(0, lines.length);
@@ -166,11 +181,11 @@ got.forEach((g, i) => {
   const cmd = lines[i].split(' ')[0];
   const isPath = cmd === 'path' || cmd === 'pathat' || cmd === 'litpath' || cmd === 'spots';
   // (the two big checksums are sums of ~10,000 numbers, so only their first ~9 digits are meaningful)
-  const sums = (x) => x.replace(/(segsum|facetsum)=(-?[\d.]+)/g, (m, n, v) => n + '=' + Math.round(parseFloat(v) * 100) / 100);
+  const sums = (x) => x.replace(/(segsum|facetsum|shardsum|cracksum)=(-?[\d.]+)/g, (m, n, v) => n + '=' + Math.round(parseFloat(v) * 100) / 100);
   const a = isPath ? normPath(g) : sums(g), b = isPath ? normPath(want[i]) : sums(want[i]);
   if (a !== b) assert.fail('input ' + i + ': ' + lines[i].slice(0, 90) + '\n  kotlin: ' + a.slice(0, 600) + '\n  js:     ' + b.slice(0, 600));
   checked++;
 });
-console.log('ok - night window, cheat days, taps, secret star, moon phase, puzzles, cracked glass and the reading timer match the page (' + checked + ' inputs)');
+console.log('ok - night window, cheat days, taps, secret star, moon phase, puzzles, cracked and faceted glass, and the reading timer match the page (' + checked + ' inputs)');
 
 fs.rmSync(tmp, { recursive: true, force: true });
