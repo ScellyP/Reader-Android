@@ -12,17 +12,7 @@
         android:maxSdkVersion="29"
         tools:ignore="ScopedStorage" />
 
-    <!-- For PlaybackService (background audio playback + the system
-         media notification). FOREGROUND_SERVICE_MEDIA_PLAYBACK is the
-         Android 14+ typed foreground-service permission; POST_NOTIFICATIONS
-         is required on Android 13+ for the notification to actually show
-         (requested at runtime — see MainActivity's onCreate). -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-    <!-- "Download songs": the yt-dlp that is bundled in this app (SongDownloader.kt) fetches
-         songs from the internet. Nothing else in the app uses the network. -->
+    <!-- The network is only used by the in-app updater. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- In-app updates (AppUpdater.kt): REQUEST_INSTALL_PACKAGES lets the app install the APK it
@@ -81,19 +71,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Hosts the real ExoPlayer instance + MediaSession — see
-             PlaybackService.kt. android:exported="true" plus the
-             MediaSessionService intent-filter is what lets Media3's own
-             MediaController (and the system's notification/lock-screen
-             controller) bind to it. -->
-        <service
-            android:name=".PlaybackService"
-            android:exported="true"
-            android:foregroundServiceType="mediaPlayback">
-            <intent-filter>
-                <action android:name="androidx.media3.session.MediaSessionService" />
-            </intent-filter>
-        </service>
     </application>
 
 </manifest>

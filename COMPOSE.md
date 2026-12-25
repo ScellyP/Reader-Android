@@ -13,7 +13,7 @@ The app is being rebuilt in Jetpack Compose **in stages, next to the WebView app
 
 ```
 data/ChapterParsing.kt   chapter files -> titles, order, paragraphs      (port of reader.js, plain Kotlin)
-data/SettingsFile.kt     settings.txt read/write, keeps lines it doesn't own (the music settings)
+data/SettingsFile.kt     settings.txt read/write, keeps lines it doesn't own
 data/NovelRepository.kt  the Novel folder: novels, chapters             (plain java.io)
 data/ReadingStore.kt     per-chapter scroll progress (SharedPreferences)
 data/CoverLoader.kt      library cover pictures
@@ -60,7 +60,6 @@ The glass is the page's faceted renderer (`shatter-glass.js`), ported in `data/S
 - A reading timer set in the WebView app is not copied across; set it again in this one.
 - Page flip: the turn direction and perspective (`FLIP_SIGN`, `cameraDistance` in `ReaderScreen.kt`) were set from the
   CSS numbers without a device; check them on a phone and tune if the page turns the wrong way.
-- "Volume keys in audio player" is stored and shown but only does something once the music player exists (stage 3).
 - Written without an Android build environment (no Gradle here). The plain-Kotlin parts are compiled and tested against
   `reader.js`; the Compose screens are only checked by reading, so a CI build may still need small compile fixes.
 

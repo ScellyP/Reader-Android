@@ -199,7 +199,6 @@ private fun ThemePanel(vm: ReaderViewModel) {
             }
         }
         Peekable("smart") { ThemeRow("Smart scroll") { ThemeSwitch(a.smartScroll) { on -> vm.updateAppearance { it.copy(smartScroll = on) } } } }
-        Peekable("audioKeys") { ThemeRow("Volume keys in audio player") { ThemeSwitch(a.audioVolumeKeys) { on -> vm.updateAppearance { it.copy(audioVolumeKeys = on) } } } }
         Peekable("volumeScroll") { ThemeRow("Volume button scroll") { ThemeSwitch(a.volumeScroll) { on -> vm.updateAppearance { it.copy(volumeScroll = on) } } } }
         Peekable("brightness") { ThemeRow("Adaptive brightness") { ThemeSwitch(a.adaptiveBrightness) { on -> vm.updateAppearance { it.copy(adaptiveBrightness = on) } } } }
         Peekable("tapScroll") {

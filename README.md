@@ -36,10 +36,7 @@ computer, and no GitHub account needed.
 
 1. On your phone, open
    [github.com/Chirag-S-Reddy/Reader-Android/releases/latest](https://github.com/Chirag-S-Reddy/Reader-Android/releases/latest).
-2. Under **Assets**, tap the file you want. There are two versions of the app (see
-   [Two versions](#two-versions)):
-   **`novel-reader-vX.XX.XX.apk`** (with the audio player) or
-   **`novel-reader-noaudio-vX.XX.XX.apk`** (without it, the small one).
+2. Under **Assets**, tap **`novel-reader-vX.XX.XX.apk`**.
 3. When the download finishes, tap it to install. The first time, Android asks you to allow
    **"install unknown apps"** for your browser or file manager. Allow it, then finish the install.
 
@@ -48,28 +45,15 @@ You only have to do this once: after that the app [updates itself](#updating-the
 **No Release, or not the build you wanted?** A Release is only published for builds signed with
 the real key (see *Signing and updates*), so a test build or a branch build has none. Those
 are on the repo's **Actions** tab instead: open the **Build APK** workflow, pick the newest run with a
-green check, and tap an artifact under **Artifacts** at the bottom (`novel-reader-debug-apk`
-or `novel-reader-noaudio-debug-apk`). That downloads a `.zip`, so unzip it in your file manager
+green check, and tap an artifact under **Artifacts** at the bottom (`novel-reader-release-apk`). That downloads a `.zip`, so unzip it in your file manager
 and install the `.apk` inside. GitHub only lets signed-in users download Actions artifacts.
 If there is no **Artifacts** section, that run skipped the build or its files have expired: pick another run.
 
-## Two versions
+## One version, no music player
 
-Every build now makes two versions of the app from the same source:
-
-| | With audio player | Without audio player |
-| --- | --- | --- |
-| Name on the phone | Novel Reader (New) | Novel Reader (No Audio) |
-| Release file | `novel-reader-vX.XX.XX.apk` | `novel-reader-noaudio-vX.XX.XX.apk` |
-| Actions artifact | `novel-reader-release-apk` / `-debug-apk` | `novel-reader-noaudio-release-apk` / `-debug-apk` |
-| Music button, music panel, Download songs, double-tap like, swipe-up to the player | yes | no |
-| Music permissions (notifications, background playback) | yes | no |
-| Music code and libraries inside the APK (media3, yt-dlp, Python, ffmpeg) | yes | no - this one is the small APK |
-
-Both versions are the same app on the phone (same app id, same signing key), so only one can be installed at a
-time. To switch, just install the other APK over the one you have: your chapters, bookmarks and settings stay. Each
-one updates itself from the same GitHub Release, using its own file, so it stays the version you chose. The version
-number is the same for both.
+The app is built once and has no music player (removed in v1.17.00). Each Release carries one file,
+`novel-reader-vX.XX.XX.apk`. If your phone has the older **Novel Reader (No Audio)** build, install this APK once by
+hand: its updater looks for the old `noaudio` file name. After that it updates itself again. Chapters and settings stay.
 
 ## Updating the app
 
@@ -635,8 +619,7 @@ Notes:
 ### Releases (for the in-app updater)
 
 Every build that was signed with the real key also publishes a **GitHub Release** named after `APP_VERSION`
-(e.g. `v1.15.00`) with both APKs attached (`novel-reader-v1.15.00.apk` with the audio player and
-`novel-reader-noaudio-v1.15.00.apk` without it). That is what the app looks at. If you redo a
+(e.g. `v1.15.00`) with the APK attached (`novel-reader-v1.15.00.apk`). That is what the app looks at. If you redo a
 build with the same version number, its Release gets the new APK; the app only offers an update when the number
 is higher than the installed one, so bump the minor number if you want phones to pick up a redo. Builds without the
 signing secrets publish no Release (the APK could not update anything anyway).
@@ -681,9 +664,7 @@ If you'd rather build on a computer with Android Studio:
    project folder).
 2. Let Android Studio sync Gradle (needs internet the first time).
 3. Click **Run ▶**, or go to **Build → Build Bundle(s)/APK(s) → Build APK(s)**.
-4. The APK will be at `app/build/outputs/apk/full/debug/app-full-debug.apk` (with the audio player) or, for the
-   version without it, `app/build/outputs/apk/noaudio/debug/app-noaudio-debug.apk` (pick the build variant
-   `fullDebug` or `noaudioDebug` in Android Studio).
+4. The APK will be at `app/build/outputs/apk/debug/app-debug.apk`.
 
 This APK is signed with Android's default debug key, so it can't update an app
 installed from a GitHub build. You would have to uninstall and reinstall each

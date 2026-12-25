@@ -17,49 +17,6 @@ android {
         def runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
         versionCode runNumber
         versionName "1.0.${runNumber}"
-
-        // The bundled yt-dlp/Python/ffmpeg (full flavor only, see the dependencies below) come with
-        // native libraries for four CPU types; real phones are arm64-v8a (or, rarely, armeabi-v7a).
-        // Leaving the x86 ones out roughly halves the APK. Add them back to run on an x86 emulator.
-        ndk {
-            abiFilters 'arm64-v8a', 'armeabi-v7a'
-        }
-    }
-
-    // youtubedl-android (full flavor only) starts Python and ffmpeg as programs out of the app's
-    // native-library folder, so the libraries must be unpacked on install instead of being read from
-    // inside the APK. The noaudio build has no native libraries, so this changes nothing there.
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-        }
-    }
-
-    // Two builds of the same app (see "Two versions" in README.md):
-    //   full     the app with the music player (default)
-    //   noaudio  the same app without it: no music panel, no playback service, no notification /
-    //            foreground-service permissions, no song downloads. It has the SAME application id
-    //            and signing key as "full", so only one of them can be installed at a time and
-    //            installing either over the other is an update (chapters and settings stay). Its
-    //            APK has its own name in every GitHub Release, which the in-app updater uses to
-    //            pick the right file, so each one keeps updating as itself.
-    // The music code is split by source set: app/src/full/ holds PlaybackService, SongDownloader,
-    // the real AudioBackend and the other music classes (and the notification icon); app/src/noaudio/
-    // has an empty AudioBackend, the manifest overlay, the app name and stub versions of
-    // audio-player.js / spotify-ui.js / song-download.js. The media3 and yt-dlp libraries are
-    // dependencies of the full flavor only (fullImplementation below), so the no-audio APK does not
-    // contain them. app/src/main (MainActivity.kt etc.) has no music code of its own and is shared.
-    flavorDimensions 'audio'
-    productFlavors {
-        full {
-            dimension 'audio'
-            buildConfigField 'boolean', 'HAS_AUDIO', 'true'
-        }
-        noaudio {
-            dimension 'audio'
-            versionNameSuffix '-noaudio'
-            buildConfigField 'boolean', 'HAS_AUDIO', 'false'
-        }
     }
 
     buildFeatures {
@@ -133,7 +90,7 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.13.1'
 
     // Jetpack Compose. The BOM picks matching versions of every Compose library below; 2024.06.00 is the
-    // newest that still builds against compileSdk 34 (same reason media3 is pinned further down).
+    // newest that still builds against compileSdk 34.
     implementation platform('androidx.compose:compose-bom:2024.06.00')
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.foundation:foundation'
@@ -147,32 +104,4 @@ dependencies {
     // MainActivity.kt's WebViewAssetLoader setup. 1.11.0 builds against
     // compileSdk 34, matching this project.
     implementation 'androidx.webkit:webkit:1.11.0'
-
-    // (full flavor only) Real background audio playback (PlaybackService.kt): ExoPlayer for
-    // decoding/playback, media3-session for the MediaSession that gives
-    // us the system media notification, lock-screen transport controls,
-    // and audio-focus/headset handling for free.
-    //
-    // PINNED TO 1.4.1 DELIBERATELY — newer media3 releases raise the
-    // *minimum compileSdk* their AAR metadata demands (1.10.1 requires
-    // compileSdk 36; this project builds against compileSdk 34, and AGP
-    // 8.5.2 doesn't support going past 34 anyway), which fails the build
-    // at the `checkDebugAarMetadata` task before a single line of Kotlin
-    // even compiles. 1.4.1 is confirmed to require only compileSdk 34 —
-    // an exact match. All the APIs this project actually uses
-    // (MediaSessionService, MediaSession, MediaController, ForwardingPlayer,
-    // the COMMAND_SEEK_TO_*_MEDIA_ITEM commands) have been stable since
-    // early 1.x, so nothing here needed to change to support the
-    // downgrade. If you bump this later, bump compileSdk/targetSdk (and
-    // check AGP's supported range) in the same change, or you'll hit
-    // this exact failure again.
-    fullImplementation 'androidx.media3:media3-exoplayer:1.4.1'
-    fullImplementation 'androidx.media3:media3-session:1.4.1'
-
-    // "Download songs": yt-dlp (+ Python, + ffmpeg for mp3 conversion and cover art) bundled in the
-    // app, run by SongDownloader.kt. Both modules must have the same version. 0.17.4 is pinned like
-    // media3 above: its AARs need only compileSdk 34 and minSdk 24, which is what this project has.
-    // yt-dlp itself is updated from inside the app when a download fails (see SongDownloader.kt).
-    fullImplementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
-    fullImplementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
 }

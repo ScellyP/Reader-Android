@@ -231,9 +231,8 @@ class AppUpdater(
                     setState("uptodate", manual = manual)
                     return@Thread
                 }
-                // The first .apk attached to the Release that belongs to this build. Every Release carries
-                // two: novel-reader-<tag>.apk (full) and novel-reader-noaudio-<tag>.apk. Each build takes
-                // its own, because the other one has a different application id and would not install.
+                // The Release's APK: novel-reader-<tag>.apk. (Releases up to v1.16.x also carried a
+                // "noaudio" copy; it is skipped.)
                 val assets = release.optJSONArray("assets")
                 var found: JSONObject? = null
                 if (assets != null) {
@@ -241,7 +240,7 @@ class AppUpdater(
                         val a = assets.optJSONObject(i) ?: continue
                         val assetName = a.optString("name", "")
                         if (assetName.endsWith(".apk", ignoreCase = true) &&
-                            assetName.contains("noaudio", ignoreCase = true) == !BuildConfig.HAS_AUDIO
+                            !assetName.contains("noaudio", ignoreCase = true)
                         ) {
                             found = a
                             break

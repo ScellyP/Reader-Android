@@ -3,10 +3,9 @@ package com.scell.novelreader.redesign
 import android.webkit.WebResourceResponse
 
 /**
- * The "noaudio" flavor's AudioBackend: the same members as app/src/full/.../AudioBackend.kt, all
- * doing nothing. There is no music player, no PlaybackService, no media3 and no yt-dlp in this
- * build; MainActivity still compiles against these empty calls, and the page never makes them
- * (its audio scripts are the stubs in app/src/noaudio/assets/).
+ * The music player has been removed. These empty members are what MainActivity's page bridge still calls;
+ * the page itself never does (audio-player.js, spotify-ui.js and song-download.js are empty stand-ins).
+ * This file goes away with the WebView screen.
  */
 @Suppress("UNUSED_PARAMETER", "unused")
 internal class AudioBackend(private val a: MainActivity) {

@@ -122,7 +122,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         if (!granted) return
         viewModelScope.launch {
             if (!settingsLoaded) {
-                val loaded = withContext(Dispatchers.IO) { novelRoot.mkdirs(); File(novelRoot, "Audio").mkdirs(); repo.readSettings() }
+                val loaded = withContext(Dispatchers.IO) { novelRoot.mkdirs(); repo.readSettings() }
                 settings = loaded
                 appearance = loaded.appearance()
                 recentBg = store.recentColors("bg")

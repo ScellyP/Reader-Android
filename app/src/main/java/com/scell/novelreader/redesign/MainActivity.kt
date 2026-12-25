@@ -179,43 +179,18 @@ class MainActivity : ComponentActivity() {
     private var permissionFlowActive = false
     private var permissionFlowStarted = false
 
-    // Android 13+ requires notification access for the media notification to
-    // display; requested once at startup. If the user declines, playback and
-    // the in-app UI still work fine — they just won't see the system
-    // notification or its transport controls. Startup asks for notifications
-    // first, then (when that dialog is answered) folder access, so both
-    // prompts appear back-to-back on first launch. The second step is chained
-    // here because Android can't show two permission screens at once.
-    private val notificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) {
-        // Granted or not, move on to folder access.
-        if (!hasStoragePermission()) {
-            requestPermissionIfNeededThenLoad()
-        } else {
-            permissionFlowActive = false
-            if (pageLoaded) listNovels()
-        }
-    }
-
-    // Everything for the music player (native player, library scan, song downloads) lives in
-    // AudioBackend, which exists twice: the real one in app/src/full/, an empty one in app/src/noaudio/.
+    // The music player was removed. AudioBackend is an empty stand-in so this page-facing code keeps
+    // compiling until the whole WebView screen is replaced by the Compose one.
     private val audio = AudioBackend(this)
 
-    /** Asks for notification access and folder access in one go, once per
+    /** Asks for folder access, once per
      * launch. Called from onCreate and (if the page asks before then)
      * from tryAutoReconnect(). */
     private fun requestStartupPermissions() {
         if (permissionFlowStarted) return
         permissionFlowStarted = true
         permissionFlowActive = true
-        // Notifications are only for the player's system notification, so the "noaudio" build skips them.
-        if (BuildConfig.HAS_AUDIO && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
-                != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-        } else if (!hasStoragePermission()) {
+        if (!hasStoragePermission()) {
             requestPermissionIfNeededThenLoad()
         } else {
             permissionFlowActive = false
@@ -337,8 +312,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashLogger()
-        if (BuildConfig.HAS_AUDIO) registerVolumeReceiver()   // it only pauses the music on mute
-        audio.warmUp()   // unpacks yt-dlp / ffmpeg (nothing in the no-audio build)
         appUpdater.start()
         // A few seconds after launch, so the check does not compete with the splash and the library scan.
         screenHandler.postDelayed({ appUpdater.checkOnStart() }, 6000L)
@@ -825,7 +798,6 @@ class MainActivity : ComponentActivity() {
         audio.onResume()
         keepScreenAwake()
         nightLockHandler.removeCallbacks(nightLockCheck)
-        if (BuildConfig.HAS_AUDIO) nightLockHandler.post(nightLockCheck)   // it only pauses the music
         if (::webView.isInitialized && !webViewGone) {
             webView.onResume()
         }
@@ -1135,7 +1107,6 @@ class MainActivity : ComponentActivity() {
     private fun ensureNovelFolders(): Boolean {
         return try {
             if (!novelRoot.exists()) novelRoot.mkdirs()
-            if (BuildConfig.HAS_AUDIO && novelRoot.isDirectory && !audioRoot.exists()) audioRoot.mkdirs()
             novelRoot.isDirectory
         } catch (e: Exception) {
             false
