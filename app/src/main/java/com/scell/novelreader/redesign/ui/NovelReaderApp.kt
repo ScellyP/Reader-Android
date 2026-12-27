@@ -57,7 +57,9 @@ fun NovelReaderApp(
                 AnimatedVisibility(vm.libraryOpen, enter = fadeIn(), exit = fadeOut()) {
                     LibraryScreen(vm, onClose = { vm.libraryOpen = false })
                 }
-                vm.openingNovel?.let { LoadingScreen(it, vm.openingProgress) }
+                val opening = vm.openingNovel
+                if (opening != null) LoadingScreen("Opening $opening", if (vm.openingProgress.isEmpty()) "" else "${vm.openingProgress} chapters")
+                else if (!vm.novelsLoaded) LoadingScreen("Your library is rising", "Looking for novels in your Novel folder.")
                 // The fetch / delete progress window, and short messages, sit above everything.
                 val job = vm.job
                 // (dialogs are separate windows, so they are held back while the night lock is up)
@@ -75,7 +77,7 @@ fun NovelReaderApp(
 
 /** Shown while a novel's chapters are being read, so it is clear something is happening. Takes all touches. */
 @Composable
-private fun LoadingScreen(novel: String, progress: String) {
+private fun LoadingScreen(title: String, detail: String) {
     val c = LocalReaderColors.current
     androidx.activity.compose.BackHandler {}
     Column(
@@ -85,10 +87,10 @@ private fun LoadingScreen(novel: String, progress: String) {
     ) {
         androidx.compose.material3.CircularProgressIndicator(color = c.accent)
         Spacer(Modifier.height(18.dp))
-        Text("Opening $novel", color = c.text, fontFamily = ReaderFonts.newsreader, fontSize = 20.sp, textAlign = TextAlign.Center)
-        if (progress.isNotEmpty()) {
+        Text(title, color = c.text, fontFamily = ReaderFonts.newsreader, fontSize = 20.sp, textAlign = TextAlign.Center)
+        if (detail.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
-            Text("$progress chapters", color = c.muted, fontFamily = ReaderFonts.ui, fontSize = 13.sp)
+            Text(detail, color = c.muted, fontFamily = ReaderFonts.ui, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
     }
 }

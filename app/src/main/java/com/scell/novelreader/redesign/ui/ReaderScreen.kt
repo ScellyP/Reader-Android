@@ -2,7 +2,6 @@ package com.scell.novelreader.redesign.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
@@ -165,7 +164,10 @@ fun ReaderScreen(
     fun pageScroll(down: Boolean) {
         val fixed = pageDistance.value
         val delta = (if (smartOn.value) smartDelta(down) else null) ?: (if (down) fixed else -fixed)
-        scope.launch { scroll.animateScrollBy(delta, tween(320, easing = FastOutSlowInEasing)) }
+        // A long jump takes longer (about 0.9s for a full screen) and eases in and out, so the eye can follow it.
+        // A fixed short time made a full-page tap move at several thousand dp a second.
+        val millis = (350 + abs(delta) / density.density * 0.7f).toInt().coerceAtMost(900)
+        scope.launch { scroll.animateScrollBy(delta, tween(millis, easing = CubicBezierEasing(.42f, 0f, .58f, 1f))) }
     }
 
     LaunchedEffect(Unit) { vm.scrollRequests.collect { down -> if (!vm.menuOpen && !vm.libraryOpen) pageScroll(down) } }
