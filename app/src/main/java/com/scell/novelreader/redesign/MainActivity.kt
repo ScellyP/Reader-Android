@@ -600,10 +600,11 @@ class MainActivity : ComponentActivity() {
      */
     private fun applySystemBarsForMenuState(open: Boolean) {
         val controller = insetsController ?: return
+        // The status bar (time, battery, signal) is always shown, menu open or not.
+        controller.show(WindowInsetsCompat.Type.statusBars())
         if (open && HIDE_NAV_BAR_WHILE_MENU_OPEN) {
-            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.hide(WindowInsetsCompat.Type.navigationBars())
         } else {
-            controller.hide(WindowInsetsCompat.Type.statusBars())
             controller.show(WindowInsetsCompat.Type.navigationBars())
         }
     }
@@ -634,7 +635,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun reportInsets(insets: WindowInsetsCompat) {
-        reportInset("onStatusBarInset", insets.getInsets(WindowInsetsCompat.Type.displayCutout()).top)
+        reportInset("onStatusBarInset", insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()).top)
         reportInset("onNavBarInset", insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom)
     }
 
@@ -985,6 +986,17 @@ class MainActivity : ComponentActivity() {
         // Called live from reader.js's syncScrim() every time the sidebar
         // drawer opens or closes — see applySystemBarsForMenuState() for
         // what this actually changes.
+        /** The side menu's button into the Compose version. Back returns here. */
+        @JavascriptInterface
+        fun openComposeApp() {
+            runOnUiThread {
+                // This screen's "close after being idle" timer would otherwise finish the whole task,
+                // the Compose screen with it. onResume starts it again.
+                screenHandler.removeCallbacks(closeRunnable)
+                startActivity(Intent(this@MainActivity, ComposeActivity::class.java))
+            }
+        }
+
         @JavascriptInterface
         fun setMenuOpen(open: Boolean) {
             runOnUiThread {

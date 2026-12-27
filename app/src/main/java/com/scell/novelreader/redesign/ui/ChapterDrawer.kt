@@ -166,24 +166,33 @@ fun ChapterDrawer(
 @Composable
 private fun DrawerHeader(vm: ReaderViewModel, onClose: () -> Unit, onDelete: () -> Unit, onSwitchNovel: () -> Unit) {
     val c = LocalReaderColors.current
-    Column(Modifier.statusAreaPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp)) {
+    Column(
+        Modifier
+            .drawBehind {
+                // the few stars of the page's night sky behind the header
+                com.scell.novelreader.redesign.data.NightLock.STAR_SPOTS.forEachIndexed { i, (x, y) ->
+                    drawCircle(c.accent.copy(alpha = if (i % 3 == 0) 0.5f else 0.25f), (if (i % 5 == 0) 1.4f else 0.8f) * density, androidx.compose.ui.geometry.Offset(size.width * x / 100f, size.height * y / 100f))
+                }
+            }
+            .statusAreaPadding().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Ico(Icon.Moon, c.muted, 26.dp)
+            Ico(Icon.MoonStars, c.accent, 24.dp)
             Spacer(Modifier.width(10.dp))
             Text("Novels", color = c.text, fontFamily = ReaderFonts.newsreader, fontSize = 28.sp, fontWeight = FontWeight.Medium)
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SquareButton(Icon.Palette, selected = vm.panel == Panel.Theme) { vm.panel = if (vm.panel == Panel.Theme) Panel.None else Panel.Theme }
+            SquareButton(Icon.Palette, outlined = false, selected = vm.panel == Panel.Theme) { vm.panel = if (vm.panel == Panel.Theme) Panel.None else Panel.Theme }
             // lit while this chapter or anything else in the novel is bookmarked, like the page
-            SquareButton(Icon.Bookmark, selected = vm.panel == Panel.Bookmarks || vm.chapterBookmarked || vm.bookmarks.isNotEmpty()) {
+            SquareButton(Icon.Bookmark, outlined = false, selected = vm.panel == Panel.Bookmarks || vm.chapterBookmarked || vm.bookmarks.isNotEmpty()) {
                 vm.panel = if (vm.panel == Panel.Bookmarks) Panel.None else Panel.Bookmarks
             }
-            SquareButton(Icon.Hourglass, selected = vm.panel == Panel.Session || com.scell.novelreader.redesign.data.SessionTimer.armed(vm.session.state)) {
+            SquareButton(Icon.Hourglass, outlined = false, selected = vm.panel == Panel.Session || com.scell.novelreader.redesign.data.SessionTimer.armed(vm.session.state)) {
                 vm.panel = if (vm.panel == Panel.Session) Panel.None else Panel.Session
             }
-            SquareButton(Icon.Trash, enabled = vm.novel != null && vm.chapters.isNotEmpty(), onClick = onDelete)
-            SquareButton(Icon.Close, onClick = onClose)
+            SquareButton(Icon.Trash, outlined = false, enabled = vm.novel != null && vm.chapters.isNotEmpty(), onClick = onDelete)
+            SquareButton(Icon.Close, outlined = false, onClick = onClose)
         }
         Spacer(Modifier.height(12.dp))
         Row(
@@ -208,7 +217,7 @@ private fun DrawerHeader(vm: ReaderViewModel, onClose: () -> Unit, onDelete: () 
 }
 
 @Composable
-fun SquareButton(icon: Icon, enabled: Boolean = true, selected: Boolean = false, badge: Boolean = false, onClick: () -> Unit) {
+fun SquareButton(icon: Icon, enabled: Boolean = true, selected: Boolean = false, badge: Boolean = false, outlined: Boolean = true, onClick: () -> Unit) {
     val c = LocalReaderColors.current
     val shape = RoundedCornerShape(12.dp)
     Box(
@@ -217,7 +226,7 @@ fun SquareButton(icon: Icon, enabled: Boolean = true, selected: Boolean = false,
             .alpha(if (enabled) 1f else 0.3f)
             .clip(shape)
             .background(if (selected) c.accentSoft else Color.Transparent)
-            .border(BorderStroke(1.dp, if (selected) c.accentLine else c.border), shape)
+            .border(BorderStroke(1.dp, if (selected) c.accentLine else if (outlined) c.border else Color.Transparent), shape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

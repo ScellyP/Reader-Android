@@ -60,6 +60,7 @@
              Compose UI has everything: same app id and same Novel folder, so both read the same files. -->
         <activity
             android:name=".ComposeActivity"
+            android:taskAffinity="com.scell.novelreader.redesign.compose"
             android:exported="true"
             android:label="@string/app_name_compose"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|density|uiMode"

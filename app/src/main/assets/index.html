@@ -339,6 +339,8 @@ select option { background: var(--panel-2); color: var(--text); }
 }
 .load-btn:hover { background: var(--accent-strong); }
 .load-btn:active { transform: scale(.985); }
+/* The way into the Jetpack Compose version, outlined like "Switch novel". */
+#compose-btn { background: var(--panel-2); color: var(--text); border: 1px solid var(--border-strong); }
 /* "Switch novel" is a secondary action: outlined, so it never reads as one
    block with the accent-coloured "Allow access" button below it. */
 #library-btn {
@@ -494,10 +496,12 @@ select option { background: var(--panel-2); color: var(--text); }
      max-height when you scrolled down, which resized the scroll area on every hide/show; near the end
      of a chapter that clamped the scroll position, which fired another scroll event, which toggled
      the bar again - the text bounced up and down on its own. Now hiding it is a transform only. */
-  position: absolute; top: 0; left: 0; right: 0; width: auto;
+  /* just under the status-bar strip, so the phone's own status bar stays clear above it */
+  position: absolute; top: var(--status-bar-height); left: 0; right: 0; width: auto;
   z-index: 40;
 }
-#topbar.hidden { transform: translateY(-101%); pointer-events: none; }
+/* faded out as well as moved, so it does not show behind the status bar on its way up */
+#topbar.hidden { transform: translateY(-101%); opacity: 0; pointer-events: none; }
 
 /* Icon buttons in the top bar: square, quiet, one shape. */
 #topbar button {
@@ -1440,7 +1444,7 @@ input[type="range"]:disabled::-webkit-slider-thumb { background: var(--faint); }
 
   #main { width: 100%; }
 
-  #reader { padding: calc(30px + var(--topbar-h, 57px)) 20px calc(120px + var(--nav-bar-height, 0px)); }
+  #reader { padding: calc(16px + var(--topbar-h, 57px)) 20px calc(120px + var(--nav-bar-height, 0px)); }
   #chapter-title { font-size: 27px; }
   #chapter-text { font-size: 18px; line-height: 1.6; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
@@ -1603,6 +1607,8 @@ body.peek-active #sidebar,
 body.peek-active #sidebar-scrim,
 body.peek-active #bottom-nav,
 body.peek-active #status-clock { opacity: 0 !important; pointer-events: none; }
+/* The phone's status bar is shown now, so the page's own clock and corner moon would only double it. */
+#status-clock, #status-gap .moon-badge { display: none !important; }
 body.peek-active #panel-scrim { opacity: 0 !important; background: transparent !important; }
 
 /* ---------------------------------------------------------------------
@@ -3280,6 +3286,7 @@ body.has-update #toggle-sidebar::after { content: ""; position: absolute; top: 6
       </div>
       <select id="novel-select" class="hidden" aria-label="Choose a novel"></select>
       <button class="load-btn" id="library-btn" type="button" style="display:none"><svg class="ico"><use href="#i-planet"/></svg>Switch novel</button>
+      <button class="load-btn" id="compose-btn" type="button"><svg class="ico"><use href="#i-planet"/></svg>Open the new Compose app</button>
       <button class="load-btn" id="open-chapters-btn" style="display:none"><svg class="ico"><use href="#i-lock-open"/></svg>Allow access to your novels</button>
       <div id="chapters-folder-status"></div>
       <div class="search-wrap">

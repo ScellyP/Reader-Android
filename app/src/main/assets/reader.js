@@ -41,6 +41,10 @@
   // Novel/folder picking (native bridge driven — see the bridge section below).
   const chaptersFolderStatus = document.getElementById('chapters-folder-status');
   const openChaptersBtn = document.getElementById('open-chapters-btn');
+  const composeBtn = document.getElementById('compose-btn');
+  if (composeBtn) composeBtn.addEventListener('click', () => {
+    if (window.AndroidBridge && window.AndroidBridge.openComposeApp) window.AndroidBridge.openComposeApp();
+  });
   const novelSelect = document.getElementById('novel-select');
   const readerScrollEl = document.getElementById('reader-scroll');
   const topbarEl = document.getElementById('topbar');

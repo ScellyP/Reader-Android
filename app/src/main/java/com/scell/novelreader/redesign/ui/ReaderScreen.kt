@@ -1,6 +1,5 @@
 package com.scell.novelreader.redesign.ui
 
-import android.text.format.DateFormat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -49,6 +48,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
@@ -63,7 +63,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
@@ -85,7 +84,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Date
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.roundToInt
@@ -252,11 +250,11 @@ fun ReaderScreen(
 
     Box(Modifier.fillMaxSize().background(c.bg)) {
         Column(Modifier.fillMaxSize()) {
-            StatusClock(statusTopDp, Modifier.graphicsLayer { alpha = peekAlpha })
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            Spacer(Modifier.height(statusTopDp)) // the phone's status bar sits here
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 val phone = maxWidth <= 720.dp
                 val sideDp = if (phone) 20.dp else 28.dp
-                val topPadDp = topbarHeightDp + if (phone) 30.dp else 56.dp
+                val topPadDp = topbarHeightDp + if (phone) 16.dp else 56.dp
                 val bottomPadDp = navBottomDp + if (phone) 120.dp else 110.dp
 
                 Box(
@@ -316,19 +314,6 @@ fun ReaderScreen(
 
 /** Where the text pane is on screen (set by onGloballyPositioned, read when a tap needs to measure). */
 private class ViewportInfo { var top = 0f; var height = 0f }
-
-/** The small clock in the status-bar row (the system bar itself is hidden), like #status-clock. */
-@Composable
-private fun StatusClock(height: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
-    val c = LocalReaderColors.current
-    val context = LocalContext.current
-    var now by remember { mutableStateOf(Date()) }
-    LaunchedEffect(Unit) { while (isActive) { now = Date(); delay(15_000) } }
-    val text = DateFormat.getTimeFormat(context).format(now)
-    Box(modifier.fillMaxWidth().height(height).padding(start = 14.dp), contentAlignment = Alignment.CenterStart) {
-        Text(text, color = c.muted, fontFamily = ReaderFonts.ui, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp)
-    }
-}
 
 @Composable
 private fun ChapterBody(vm: ReaderViewModel, title: String, paragraphs: List<String>, coords: HashMap<Int, LayoutCoordinates>, modifier: Modifier) {

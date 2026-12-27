@@ -57,6 +57,7 @@ fun NovelReaderApp(
                 AnimatedVisibility(vm.libraryOpen, enter = fadeIn(), exit = fadeOut()) {
                     LibraryScreen(vm, onClose = { vm.libraryOpen = false })
                 }
+                vm.openingNovel?.let { LoadingScreen(it, vm.openingProgress) }
                 // The fetch / delete progress window, and short messages, sit above everything.
                 val job = vm.job
                 // (dialogs are separate windows, so they are held back while the night lock is up)
@@ -68,6 +69,26 @@ fun NovelReaderApp(
             // The reading-limit screen, and over everything (permission screen included) the night lock.
             if (vm.session.breakDue) BreakOverlay(onDismiss = { vm.session.dismissBreak() })
             if (vm.lock.visible) NightLockScreen(vm.lock)
+        }
+    }
+}
+
+/** Shown while a novel's chapters are being read, so it is clear something is happening. Takes all touches. */
+@Composable
+private fun LoadingScreen(novel: String, progress: String) {
+    val c = LocalReaderColors.current
+    androidx.activity.compose.BackHandler {}
+    Column(
+        Modifier.fillMaxSize().background(c.bg)
+            .clickable(interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        androidx.compose.material3.CircularProgressIndicator(color = c.accent)
+        Spacer(Modifier.height(18.dp))
+        Text("Opening $novel", color = c.text, fontFamily = ReaderFonts.newsreader, fontSize = 20.sp, textAlign = TextAlign.Center)
+        if (progress.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text("$progress chapters", color = c.muted, fontFamily = ReaderFonts.ui, fontSize = 13.sp)
         }
     }
 }

@@ -112,7 +112,21 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     private var flipSerial = 0
     private var handledJobId = ""
 
-    val chapter: Chapter? get() = chapters.getOrNull(index)
+    /** The open chapter with its text (the list only holds titles). One small file, so it is read right here. */
+    val chapter: Chapter?
+        get() {
+            val entry = chapters.getOrNull(index) ?: return null
+            val name = novel ?: return entry
+            openText?.let { (key, value) -> if (key == name + "/" + entry.filename) return value }
+            val full = repo.readChapter(name, entry.filename) ?: return entry
+            openText = (name + "/" + entry.filename) to full
+            return full
+        }
+    private var openText: Pair<String, Chapter>? = null
+
+    /** The novel being opened right now (null when none), and how many of its chapter files have been read. */
+    var openingNovel by mutableStateOf<String?>(null); private set
+    var openingProgress by mutableStateOf(""); private set
 
     // ---- start-up ----
 
@@ -176,10 +190,14 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
     // ---- novels and chapters ----
 
     fun openNovel(name: String) {
+        if (openingNovel != null) return // already opening one: more taps must not start more loads
+        openingNovel = name
+        openingProgress = ""
         viewModelScope.launch {
             loading = true
             val deleted = store.deleted(name)
-            val loaded = withContext(Dispatchers.IO) { repo.loadChapters(name, deleted) }
+            val loaded = withContext(Dispatchers.IO) { repo.loadChapters(name, deleted) { done, total -> openingProgress = "$done / $total" } }
+            openText = null
             val last = settings.lastChapter(name)
             novel = name
             chapters = loaded
@@ -189,6 +207,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
             libraryOpen = false
             settings.setCurrentNovel(name)
             scheduleSave()
+            openingNovel = null
         }
     }
 
@@ -199,6 +218,7 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val deleted = store.deleted(name)
             val loaded = withContext(Dispatchers.IO) { repo.loadChapters(name, deleted) }
+            openText = null
             chapters = loaded
             index = if (loaded.isEmpty()) -1 else (loaded.indexOfFirst { it.filename == current }.takeIf { it >= 0 } ?: index.coerceIn(0, loaded.size - 1))
         }

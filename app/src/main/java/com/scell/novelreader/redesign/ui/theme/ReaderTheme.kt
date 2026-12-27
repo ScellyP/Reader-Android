@@ -1,6 +1,5 @@
 package com.scell.novelreader.redesign.ui.theme
 
-import android.os.Build
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -9,10 +8,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.scell.novelreader.redesign.R
 import com.scell.novelreader.redesign.data.Appearance
@@ -43,17 +40,32 @@ val LocalReaderColors = staticCompositionLocalOf { ReaderColors(PaletteMath.pale
 
 /** The page's two fonts: --font-ui (Manrope) and --font-book (Newsreader), plus the reader's font choices. */
 object ReaderFonts {
-    @OptIn(ExperimentalTextApi::class)
-    private fun variable(res: Int, vararg weights: Int): FontFamily = FontFamily(
-        weights.map { w ->
-            if (Build.VERSION.SDK_INT >= 26) Font(res, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
-            else Font(res, FontWeight(w))
-        }
-    )
-
-    val ui: FontFamily by lazy { variable(R.font.manrope, 400, 500, 600, 700, 800) }
-    val newsreader: FontFamily by lazy { variable(R.font.newsreader, 400, 500, 600, 700) }
-    private val lora: FontFamily by lazy { variable(R.font.lora, 400, 500, 600, 700) }
+    // One file per weight: a variable font drawn without settings uses its default, which for Manrope is ExtraLight.
+    val ui: FontFamily by lazy {
+        FontFamily(
+            Font(R.font.manrope_400, FontWeight(400)),
+            Font(R.font.manrope_500, FontWeight(500)),
+            Font(R.font.manrope_600, FontWeight(600)),
+            Font(R.font.manrope_700, FontWeight(700)),
+            Font(R.font.manrope_800, FontWeight(800)),
+        )
+    }
+    val newsreader: FontFamily by lazy {
+        FontFamily(
+            Font(R.font.newsreader_400, FontWeight(400)),
+            Font(R.font.newsreader_500, FontWeight(500)),
+            Font(R.font.newsreader_600, FontWeight(600)),
+            Font(R.font.newsreader_700, FontWeight(700)),
+        )
+    }
+    private val lora: FontFamily by lazy {
+        FontFamily(
+            Font(R.font.lora_400, FontWeight(400)),
+            Font(R.font.lora_500, FontWeight(500)),
+            Font(R.font.lora_600, FontWeight(600)),
+            Font(R.font.lora_700, FontWeight(700)),
+        )
+    }
     private val atkinson: FontFamily by lazy {
         FontFamily(Font(R.font.atkinson_regular, FontWeight.Normal), Font(R.font.atkinson_bold, FontWeight.Bold))
     }

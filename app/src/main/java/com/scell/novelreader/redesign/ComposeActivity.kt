@@ -73,15 +73,15 @@ class ComposeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Draw behind the system bars. The status bar stays hidden (the reader draws its own clock) and the
-        // navigation bar stays visible but see-through, like the WebView app.
+        // Draw behind the system bars. The status bar (time, battery, signal) and the navigation bar both stay
+        // visible and see-through.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         insets = WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.statusBars())
+            show(WindowInsetsCompat.Type.statusBars())
             show(WindowInsetsCompat.Type.navigationBars())
         }
 
@@ -103,10 +103,13 @@ class ComposeActivity : ComponentActivity() {
         setContent {
             // Window background and icon colours follow the reading colours (what MainActivity.setThemeColors does).
             val bg = vm.appearance.readBg
+            // the night lock and break screens are always dark, whatever the reading colours
+            val darkScreen = vm.lock.visible || vm.session.breakDue
             SideEffect {
                 val palette = PaletteMath.palette(bg, vm.appearance.readText)
                 window.setBackgroundDrawable(ColorDrawable(palette.bg))
-                insets.isAppearanceLightNavigationBars = palette.isLight
+                insets.isAppearanceLightNavigationBars = palette.isLight && !darkScreen
+                insets.isAppearanceLightStatusBars = palette.isLight && !darkScreen
             }
             NovelReaderApp(
                 vm = vm,
@@ -157,11 +160,6 @@ class ComposeActivity : ComponentActivity() {
         vm.session.foreground = false // time in other apps is not reading time
         adaptiveBrightness.onPause()
         super.onPause()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) insets.hide(WindowInsetsCompat.Type.statusBars())
     }
 
     override fun onDestroy() {
