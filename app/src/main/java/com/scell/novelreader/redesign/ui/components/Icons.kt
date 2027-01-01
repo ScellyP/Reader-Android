@@ -48,7 +48,7 @@ private val PAGE_ICONS: Map<Icon, Pair<String, String>> = mapOf(
             ""
         ),
     Icon.Search to (
-        "M4.5 11A6.5 6.5 0 1 0 17.5 11A6.5 6.5 0 1 0 4.5 11Z m20 20-4.2-4.2" to
+        "M4.5 11A6.5 6.5 0 1 0 17.5 11A6.5 6.5 0 1 0 4.5 11Z|m20 20-4.2-4.2" to
             ""
         ),
     Icon.Download to (
@@ -68,7 +68,7 @@ private val PAGE_ICONS: Map<Icon, Pair<String, String>> = mapOf(
             ""
         ),
     Icon.MoonStars to (
-        "M19 14.2A7.2 7.2 0 0 1 9.8 5a7.2 7.2 0 1 0 9.2 9.2Z M17.5 3.5c.25 1.9.75 2.4 2.7 2.7-1.95.25-2.45.75-2.7 2.7-.25-1.95-.75-2.45-2.7-2.7 1.95-.3 2.45-.8 2.7-2.7Z" to
+        "M19 14.2A7.2 7.2 0 0 1 9.8 5a7.2 7.2 0 1 0 9.2 9.2Z|M17.5 3.5c.25 1.9.75 2.4 2.7 2.7-1.95.25-2.45.75-2.7 2.7-.25-1.95-.75-2.45-2.7-2.7 1.95-.3 2.45-.8 2.7-2.7Z" to
             ""
         ),
     Icon.Planet to (
@@ -88,19 +88,19 @@ private val PAGE_ICONS: Map<Icon, Pair<String, String>> = mapOf(
             ""
         ),
     Icon.Hourglass to (
-        "M6.5 3.5h11M6.5 20.5h11 M8 3.5c0 4 2.2 5.4 4 8.5-1.8 3.1-4 4.5-4 8.5M16 3.5c0 4-2.2 5.4-4 8.5 1.8 3.1 4 4.5 4 8.5" to
+        "M6.5 3.5h11M6.5 20.5h11|M8 3.5c0 4 2.2 5.4 4 8.5-1.8 3.1-4 4.5-4 8.5M16 3.5c0 4-2.2 5.4-4 8.5 1.8 3.1 4 4.5 4 8.5" to
             ""
         ),
     Icon.Reset to (
-        "M4.5 12a7.5 7.5 0 1 0 2.4-5.5 M4.5 4.5v4h4" to
+        "M4.5 12a7.5 7.5 0 1 0 2.4-5.5|M4.5 4.5v4h4" to
             ""
         ),
     Icon.Book to (
-        "M12 6.5C10.4 5.2 8 4.5 4.5 4.5v13c3.5 0 5.9.7 7.5 2 1.6-1.3 4-2 7.5-2v-13c-3.5 0-5.9.7-7.5 2Z M12 6.5v13" to
+        "M12 6.5C10.4 5.2 8 4.5 4.5 4.5v13c3.5 0 5.9.7 7.5 2 1.6-1.3 4-2 7.5-2v-13c-3.5 0-5.9.7-7.5 2Z|M12 6.5v13" to
             ""
         ),
     Icon.Paragraph to (
-        "M13 4.5v15M17 4.5v15 M17 4.5H9.5a3.5 3.5 0 0 0 0 7H13" to
+        "M13 4.5v15M17 4.5v15|M17 4.5H9.5a3.5 3.5 0 0 0 0 7H13" to
             ""
         ),
 )
@@ -110,14 +110,15 @@ private val PAGE_ICONS: Map<Icon, Pair<String, String>> = mapOf(
 fun Ico(icon: Icon, color: Color, size: Dp = 20.dp, modifier: Modifier = Modifier) {
     val (outline, filled) = remember(icon) {
         val (s, f) = PAGE_ICONS.getValue(icon)
-        fun parse(d: String) = if (d.isEmpty()) null else PathParser().parsePathString(d).toPath()
+        // each shape of the symbol is parsed on its own ("|" between them)
+        fun parse(d: String) = d.split('|').filter { it.isNotBlank() }.map { PathParser().parsePathString(it.trim()).toPath() }
         parse(s) to parse(f)
     }
     Canvas(modifier.size(size)) {
         val k = this.size.width / 24f
         scale(k, k, pivot = Offset.Zero) {
-            outline?.let { drawPath(it, color, style = Stroke(width = 1.75f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
-            filled?.let { drawPath(it, color, style = Fill) }
+            outline.forEach { drawPath(it, color, style = Stroke(width = 1.75f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+            filled.forEach { drawPath(it, color, style = Fill) }
         }
     }
 }

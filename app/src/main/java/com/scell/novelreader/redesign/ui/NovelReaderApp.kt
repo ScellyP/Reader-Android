@@ -59,7 +59,7 @@ fun NovelReaderApp(
                 }
                 val opening = vm.openingNovel
                 if (opening != null) LoadingScreen("Opening $opening", if (vm.openingProgress.isEmpty()) "" else "${vm.openingProgress} chapters")
-                else if (!vm.novelsLoaded) LoadingScreen("Your library is rising", "Looking for novels in your Novel folder.")
+
                 // The fetch / delete progress window, and short messages, sit above everything.
                 val job = vm.job
                 // (dialogs are separate windows, so they are held back while the night lock is up)
@@ -68,6 +68,8 @@ fun NovelReaderApp(
                     vm.notice?.let { NoticeDialog(it, onDismiss = { vm.notice = null }) }
                 }
             }
+            // The start-up splash, as on the page.
+            LaunchSplash(vm)
             // The reading-limit screen, and over everything (permission screen included) the night lock.
             if (vm.session.breakDue) BreakOverlay(onDismiss = { vm.session.dismissBreak() })
             if (vm.lock.visible) NightLockScreen(vm.lock)

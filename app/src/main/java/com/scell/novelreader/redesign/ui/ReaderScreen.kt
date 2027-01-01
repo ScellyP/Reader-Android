@@ -257,7 +257,7 @@ fun ReaderScreen(
                 val phone = maxWidth <= 720.dp
                 val sideDp = if (phone) 20.dp else 28.dp
                 val topPadDp = topbarHeightDp + if (phone) 16.dp else 56.dp
-                val bottomPadDp = navBottomDp + if (phone) 120.dp else 110.dp
+                val bottomPadDp = navBottomDp + if (phone) 20.dp else 40.dp // just clear of the navigation bar
 
                 Box(
                     Modifier
