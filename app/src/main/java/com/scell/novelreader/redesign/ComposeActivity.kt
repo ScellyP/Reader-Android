@@ -19,6 +19,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
@@ -100,6 +101,17 @@ class ComposeActivity : ComponentActivity() {
             }
         }
 
+        // Once the library is read, quietly look for new chapters. Only when Termux is installed and already
+        // allowed: a check nobody asked for must never put up a permission prompt.
+        lifecycleScope.launch {
+            snapshotFlow { vm.novelsLoaded && vm.openingNovel == null }.first { it }
+            if (packageManager.getLaunchIntentForPackage("com.termux") != null &&
+                ContextCompat.checkSelfPermission(this@ComposeActivity, ChapterTools.RUN_COMMAND_PERMISSION) == PackageManager.PERMISSION_GRANTED
+            ) {
+                vm.autoCheckNewChapters { name -> chapterTools.fetchNewChapters(name) }
+            }
+        }
+
         setContent {
             // Window background and icon colours follow the reading colours (what MainActivity.setThemeColors does).
             val bg = vm.appearance.readBg
@@ -117,14 +129,14 @@ class ComposeActivity : ComponentActivity() {
                 onRequestPermission = ::requestStorageAccess,
                 onFetch = {
                     val novel = vm.novel
-                    if (novel != null) {
+                    if (novel != null && !vm.joinAutoCheck("fetch")) {
                         val previous = vm.jobStarting("fetch")
                         if (!chapterTools.fetchNewChapters(novel)) vm.jobCouldNotStart(previous)
                     }
                 },
                 onDeleteChapters = { upTo ->
                     val novel = vm.novel
-                    if (novel != null) {
+                    if (novel != null && !vm.joinAutoCheck("delete")) {
                         val previous = vm.jobStarting("delete")
                         if (!chapterTools.deleteChapters(novel, upTo)) vm.jobCouldNotStart(previous)
                     }

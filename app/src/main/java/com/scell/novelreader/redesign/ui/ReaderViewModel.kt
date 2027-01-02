@@ -1,6 +1,7 @@
 package com.scell.novelreader.redesign.ui
 
 import android.app.Application
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -343,12 +344,92 @@ class ReaderViewModel(app: Application) : AndroidViewModel(app) {
         notice = "Couldn't start. Another chapter job may still be running, or this novel's folder is gone."
     }
 
+    // ---- the quiet check for new chapters at launch ----
+
+    private var autoStarted = false
+    private var autoFetch: ((String) -> Boolean)? = null
+    private val autoQueue = ArrayDeque<String>()
+    private var autoNovel: String? = null      // the novel being checked now
+    private var autoShown = false              // its progress window was asked for, so it behaves like a normal fetch
+    private var autoState: JobInfo? = null
+    private val autoFound = ArrayList<String>()
+
+    /**
+     * Once per launch: for every novel you have read to the newest chapter, ask for newer ones, one novel at a
+     * time and without any window. [fetch] starts a job (ChapterTools) and says whether it started.
+     */
+    fun autoCheckNewChapters(fetch: (String) -> Boolean) {
+        if (autoStarted) return
+        autoStarted = true
+        autoFetch = fetch
+        val lastRead = novels.associateWith { settings.lastChapter(it) }
+        viewModelScope.launch {
+            val due = withContext(Dispatchers.IO) {
+                lastRead.filter { (name, last) ->
+                    if (last == null) return@filter false
+                    val newest = repo.loadChapters(name, store.deleted(name)).lastOrNull()?.filename
+                    newest == last && repo.hasSourceLink(name, last)
+                }.keys.toList()
+            }
+            autoQueue.addAll(due)
+            checkNext()
+        }
+    }
+
+    private fun checkNext() {
+        autoShown = false
+        autoState = null
+        val fetch = autoFetch ?: return
+        while (autoQueue.isNotEmpty()) {
+            val name = autoQueue.removeFirst()
+            autoNovel = name
+            if (fetch(name)) return
+        }
+        autoNovel = null
+        if (autoFound.isNotEmpty()) {
+            Toast.makeText(getApplication<Application>(), "New chapters: " + autoFound.joinToString(", "), Toast.LENGTH_LONG).show()
+            autoFound.clear()
+        }
+    }
+
+    /**
+     * "Fetch new chapters" or "Delete chapters" was tapped while the quiet check is running. Returns true when
+     * that has been dealt with here: the same novel's fetch just gets its window, anything else has to wait.
+     */
+    fun joinAutoCheck(kind: String): Boolean {
+        val checking = autoNovel ?: return false
+        if (kind == "fetch" && checking == novel) {
+            autoShown = true
+            job = autoState ?: JobInfo(id = "auto", kind = "fetch", status = "starting", novel = checking)
+            jobWindowOpen = true
+        } else {
+            notice = "Still checking \u201c$checking\u201d for new chapters. Try again in a moment."
+        }
+        return true
+    }
+
+    /** A report from the quiet check: kept to itself unless its window was asked for. */
+    private fun onAutoState(j: JobInfo) {
+        autoState = j
+        if (autoShown) job = j
+        if (j.running) return
+        if (j.count > 0) {
+            autoFound.add("${j.novel} (${j.count})")
+            if (j.novel == novel) reloadChapters()
+        }
+        handledJobId = j.id
+        // Termux itself is not answering: the other novels would only fail the same way.
+        if (j.status == "failed" && j.message.contains("Termux")) autoQueue.clear()
+        checkNext()
+    }
+
     fun onJobState(json: String) {
         val j = try {
             val o = JSONObject(json)
             JobInfo(o.optString("id"), o.optString("kind"), o.optString("status"), o.optString("novel"), o.optInt("count"), o.optString("message"), o.optString("latest"))
         } catch (e: Exception) { return }
         if (j.id.isEmpty()) return
+        if (autoNovel != null && j.novel == autoNovel && j.kind == "fetch") { onAutoState(j); return }
         job = j
         if (j.running) return
         if (handledJobId == j.id) return

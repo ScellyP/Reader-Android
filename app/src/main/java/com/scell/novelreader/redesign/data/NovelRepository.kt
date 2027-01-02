@@ -56,6 +56,16 @@ class NovelRepository(private val novelRoot: File, private val audioFolderName: 
         String(buffer, 0, n, Charsets.UTF_8)
     }
 
+    /**
+     * Whether "Fetch new chapters" can continue from this file: the downloader takes the link from a
+     * "Source:" line in the first lines of the newest chapter (find_resume_point in chapter_downloader.py).
+     */
+    fun hasSourceLink(novel: String, filename: String): Boolean = try {
+        File(novelDir(novel), File(filename).name).bufferedReader().useLines { lines ->
+            lines.take(6).drop(1).any { Regex("^\\s*Source:\\s*\\S+").containsMatchIn(it) }
+        }
+    } catch (e: Exception) { false }
+
     /** One chapter with its text, or null if the file can no longer be read. */
     fun readChapter(novel: String, filename: String): Chapter? = try {
         ChapterParsing.parseChapterFile(filename, File(novelDir(novel), File(filename).name).readText(Charsets.UTF_8))
