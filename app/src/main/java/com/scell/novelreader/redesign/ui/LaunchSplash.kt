@@ -58,7 +58,7 @@ private val TURN = CubicBezierEasing(.45f, .05f, .25f, 1f)
 /**
  * The app's opening screen (#splash in index.html): the crescent, an open book whose pages keep turning, the name
  * and what is happening. It stays at least 1.5 s, until the library is read and the last novel is open, then the
- * book rushes towards you as it fades.
+ * book rushes towards you, the screen goes black for a moment, and the page appears.
  */
 @Composable
 fun LaunchSplash(vm: ReaderViewModel) {
@@ -79,12 +79,12 @@ fun LaunchSplash(vm: ReaderViewModel) {
             snapshotFlow { !vm.hasPermission || (vm.novelsLoaded && vm.openingNovel == null) }.first { it }
         }
         leave.animateTo(1f, tween(620))
+        delay(200) // stay black for a moment before the text appears
         gone = true
     }
 
     Box(
         Modifier.fillMaxSize()
-            .graphicsLayer { alpha = 1f - ((leave.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }
             .background(c.bg)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center,
@@ -133,6 +133,8 @@ fun LaunchSplash(vm: ReaderViewModel) {
                 }
             }
         }
+        // over the diving book: fades to black, and stays so until the splash is removed
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((leave.value - 0.4f) / 0.6f).coerceIn(0f, 1f) }.background(Color.Black))
     }
 }
 
